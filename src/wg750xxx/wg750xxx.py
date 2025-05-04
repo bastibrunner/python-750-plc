@@ -5,13 +5,20 @@ Represents a Wago 750 controller and its connected modules.
 
 from collections.abc import Iterator
 import logging
-from typing import overload
+from typing import Any, overload
 
 from pydantic import BaseModel
-from pymodbus.client import ModbusTcpClient
+from pymodbus.client import AsyncModbusTcpClient, ModbusTcpClient
+
+from wg750xxx.modules.dali.modules import AsyncWg750DaliMaster
 
 from .modbus.registers import Register, test_constants
-from .modbus.state import AddressDict, ModbusChannelSpec, ModbusConnection
+from .modbus.state import (
+    AddressDict,
+    AsyncModbusConnection,
+    ModbusChannelSpec,
+    ModbusConnection,
+)
 from .modules.identifier import ModuleIdentifier
 from .modules.module import WagoModule
 from .modules.spec import IOType
@@ -440,3 +447,101 @@ class PLCHub:
         self._init_config = config.modules
         if self.is_initialized:
             self.run_discovery()
+
+
+class AsyncPLCHub:
+    """Async version of the Wago 750 Modbus TCP server hub."""
+
+    _first_address: AddressDict = {"coil": 0, "discrete": 0, "input": 0, "holding": 0}
+
+    def __init__(self, config: HubConfig, initialize: bool = True) -> None:
+        """Initialize the AsyncPLCHub with the given configuration. Optionally run initialization."""
+        self._init_config: list[ModuleConfig] = config.modules
+        self.config = config
+        self.modules: list[Any] = []  # Should be list of async modules
+        self._process_state_width: ModbusChannelSpec = ModbusChannelSpec(
+            input=0, holding=0, discrete=0, coil=0
+        )
+        self._client: AsyncModbusTcpClient | None = None
+        self.connection: AsyncModbusConnection | None = None
+        self.is_initialized: bool = False
+        self._next_address: AddressDict = self._first_address.copy()
+        if initialize:
+            import asyncio
+            self._init_task = asyncio.create_task(self.initialize())
+
+    async def connect(self) -> None:
+        """Asynchronously connect to the Modbus TCP client and initialize the connection."""
+        self._client = AsyncModbusTcpClient(
+            self._modbus_host, port=self._modbus_port, timeout=5
+        )
+        await self._client.connect()
+        self._process_state_width = await self._read_data_width_in_state()
+        self.connection = AsyncModbusConnection(
+            modbus_tcp_client=self._client,
+            bits_in_state=self._process_state_width,
+            update_interval=self.config.update_interval,
+        )
+        # No update_state, as async version does not cache state
+
+    @property
+    def is_connected(self) -> bool:
+        """Return True if the async Modbus client is connected."""
+        return self._client is not None and self._client.connected
+
+    async def initialize(self, discovery: bool = True) -> None:
+        """Asynchronously initialize the hub, optionally running module discovery."""
+        if self.is_initialized:
+            return
+        await self.reset_modules()
+        if not self.is_connected:
+            await self.connect()
+        # No update_state for async
+        # self.info = await self._read_controller_info()  # If needed, implement async
+        if discovery:
+            await self.run_discovery()
+        self.is_initialized = True
+
+    async def reset_modules(self) -> None:
+        """Asynchronously reset the modules and process state width."""
+        self._process_state_width = ModbusChannelSpec(
+            input=0, holding=0, discrete=0, coil=0
+        )
+        self.modules = []
+        self._next_address = self._first_address.copy()
+
+    async def run_discovery(self) -> None:
+        """Asynchronously run module discovery and add discovered modules."""
+        # Example: add an async DALI master module
+        if self.connection is None:
+            raise ValueError("Connection is not initialized")
+        dali_module = AsyncWg750DaliMaster(
+            modbus_connection=self.connection,
+            modbus_address=AddressDict(self._next_address),
+        )
+        await dali_module.create_channels()
+        self.modules.append(dali_module)
+        # Update _next_address if needed
+
+    def __str__(self) -> str:
+        """Return a string representation of the async PLC hub."""
+        return str(self.config)
+
+    @property
+    def config(self) -> HubConfig:
+        """Return the current hub configuration."""
+        return self._config
+
+    @config.setter
+    def config(self, config: HubConfig) -> None:
+        """Set the hub configuration and update internal state."""
+        self._config = config
+        self._modbus_host = config.host
+        self._modbus_port = config.port
+        self._init_config = config.modules
+
+    async def _read_data_width_in_state(self) -> ModbusChannelSpec:
+        """Asynchronously read the data width in state from the controller (not yet implemented)."""
+        # TODO: Implement actual async register reading logic
+        # For now, raise NotImplementedError or return a placeholder
+        raise NotImplementedError("Async register reading not yet implemented for _read_data_width_in_state.")

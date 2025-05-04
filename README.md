@@ -48,6 +48,10 @@ dali_module.set_group_level(group=1, level=80)  # Set group brightness
 - **Direct I/O Mapping**: Configure direct relationships between inputs and outputs
 - **Runtime Configuration**: Ability to modify and persist configurations during runtime
 
+## Async Support
+
+Async usage is supported via `AsyncPLCHub`, `AsyncModbusConnection`, and async DALI modules. See `src/wg750xxx/README.md` and `tests/test_async_dali.py` for details and examples.
+
 ## Documentation
 
 For more detailed documentation, please refer to the [project repository](https://github.com/yourusername/python-wg750xxx).

@@ -8,7 +8,7 @@ from threading import Thread
 import time
 from typing import Any, ClassVar, Literal, Optional, Self, cast, get_args
 
-from pymodbus.client import ModbusTcpClient
+from pymodbus.client import AsyncModbusTcpClient, ModbusTcpClient
 
 from wg750xxx.const import DEFAULT_SCAN_INTERVAL
 
@@ -1099,3 +1099,88 @@ class Input(ModbusChannel):
             int(self.modbus_connection.read_input_register(self.address, update))
             & 0xFF00
         ) >> 8
+
+
+class AsyncModbusConnection:
+    """Async version of ModbusConnection using AsyncModbusTcpClient."""
+
+    def __init__(
+        self,
+        modbus_tcp_client: AsyncModbusTcpClient,
+        bits_in_state: ModbusChannelSpec,
+        update_interval: int = DEFAULT_SCAN_INTERVAL,
+    ) -> None:
+        """Initialize the AsyncModbusConnection with the given client, state, and update interval."""
+        self.modbus_tcp_client = modbus_tcp_client
+        self.bits_in_state: ModbusChannelSpec = bits_in_state
+        self.state: ModbusState = ModbusState(
+            ModbusChannelSpec(
+                coil=bits_in_state.get("coil", 0),
+                discrete=bits_in_state.get("discrete", 0),
+                input=bits_in_state.get("input", 0),
+                holding=bits_in_state.get("holding", 0),
+            )
+        )
+        self.update_interval = update_interval
+        # Note: Do not implement threading/continuous update logic here
+
+    async def reconnect(self) -> None:
+        """Reconnect the Modbus TCP client if the socket is not open."""
+        if not await self.modbus_tcp_client.is_socket_open():
+            await self.modbus_tcp_client.connect()
+
+    async def read_input_registers(self, address: int, width: int) -> Words:
+        """Read input registers asynchronously from the Modbus device."""
+        result = await self.modbus_tcp_client.read_input_registers(address, count=width)
+        if hasattr(result, "registers"):
+            return Words(result.registers)
+        raise ModbusCommunicationError("Failed to read input registers")
+
+    async def read_holding_registers(self, address: int, width: int) -> Words:
+        """Read holding registers asynchronously from the Modbus device."""
+        result = await self.modbus_tcp_client.read_holding_registers(address, count=width)
+        if hasattr(result, "registers"):
+            return Words(result.registers)
+        raise ModbusCommunicationError("Failed to read holding registers")
+
+    async def read_discrete_inputs(self, address: int, width: int) -> Bits:
+        """Read discrete inputs asynchronously from the Modbus device."""
+        result = await self.modbus_tcp_client.read_discrete_inputs(address, count=width)
+        if hasattr(result, "bits"):
+            return Bits(result.bits, size=width)
+        raise ModbusCommunicationError("Failed to read discrete inputs")
+
+    async def read_coils(self, address: int, width: int) -> Bits:
+        """Read coils asynchronously from the Modbus device."""
+        result = await self.modbus_tcp_client.read_coils(address, count=width)
+        if hasattr(result, "bits"):
+            return Bits(result.bits, size=width)
+        raise ModbusCommunicationError("Failed to read coils")
+
+    async def write_coil(self, address: int, value: bool) -> None:
+        """Write a single coil asynchronously to the Modbus device."""
+        result = await self.modbus_tcp_client.write_coil(address, value)
+        if not result.isError():
+            return
+        raise ModbusCommunicationError("Failed to write coil")
+
+    async def write_coils(self, address: int, bits: Bits) -> None:
+        """Write multiple coils asynchronously to the Modbus device."""
+        result = await self.modbus_tcp_client.write_coils(address, bits.bits)
+        if not result.isError():
+            return
+        raise ModbusCommunicationError("Failed to write coils")
+
+    async def write_register(self, address: int, value: int) -> None:
+        """Write a single register asynchronously to the Modbus device."""
+        result = await self.modbus_tcp_client.write_register(address, value)
+        if not result.isError():
+            return
+        raise ModbusCommunicationError("Failed to write register")
+
+    async def write_registers(self, address: int, registers: Words) -> None:
+        """Write multiple registers asynchronously to the Modbus device."""
+        result = await self.modbus_tcp_client.write_registers(address, registers.words)
+        if not result.isError():
+            return
+        raise ModbusCommunicationError("Failed to write registers")

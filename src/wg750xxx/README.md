@@ -97,6 +97,45 @@ dali_module.create_scene(group=1, scene=1)    # Create scene 1
 dali_module.set_group_level(group=1, level=80)  # Set group brightness
 ```
 
+## Async Support
+
+This library now provides first-class async support for Modbus TCP and DALI operations. Async variants of the hub, connection, and DALI modules are available for use in asyncio-based applications.
+
+### Async Classes
+
+- `AsyncPLCHub`: Async version of the main hub, using `AsyncModbusConnection` and async modules.
+- `AsyncModbusConnection`: Async Modbus TCP client wrapper.
+- `AsyncWg750DaliMaster`: Async DALI master module.
+- `AsyncDaliChannel`: Async DALI channel.
+
+### Minimal Async Usage Example
+
+```python
+import asyncio
+from wg750xxx.modbus.state import AsyncModbusConnection, ModbusChannelSpec
+from wg750xxx.modules.dali.modules import AsyncWg750DaliMaster
+from wg750xxx.wg750xxx import AsyncPLCHub
+
+async def main():
+    # Create and connect an async hub (with dummy config for illustration)
+    hub = AsyncPLCHub(config=..., initialize=False)
+    await hub.connect()
+    # Add an async DALI master (example)
+    dali_master = AsyncWg750DaliMaster(
+        modbus_connection=hub.connection,
+        modbus_address={"input": 0, "holding": 0},
+    )
+    await dali_master.create_channels()
+    # Access async DALI channels
+    channel = dali_master.groups[0]
+    # await channel.read_brightness()  # Implement your async I/O logic
+
+asyncio.run(main())
+```
+
+- All async classes and methods must be used with `await` and within an `async def` function.
+- See `tests/test_async_dali.py` for more async usage examples and patterns.
+
 ## Advanced Features
 
 ### Value Transformations

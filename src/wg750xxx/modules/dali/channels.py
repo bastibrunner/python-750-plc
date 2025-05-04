@@ -1,14 +1,18 @@
 # pylint: disable=unused-variable,too-many-public-methods
 """Dali channel."""
 
-from typing import Any
+from typing import Any, Optional
 
-from wg750xxx.modules.channel import WagoChannel
+from wg750xxx.const import DEFAULT_SCAN_INTERVAL
+from wg750xxx.modules.channel import ChannelConfig, WagoChannel
 from wg750xxx.modules.dali.channel_setup import DaliChannelSetup
 
 from .channel_commands import DaliChannelCommands
 from .channel_status import DaliChannelStatus
-from .dali_communication import DaliCommunicationRegister
+from .dali_communication import (
+    AsyncDaliCommunicationRegister,
+    DaliCommunicationRegister,
+)
 
 
 class DaliChannel(DaliChannelCommands, WagoChannel):
@@ -84,3 +88,37 @@ class DaliChannel(DaliChannelCommands, WagoChannel):
     def __repr__(self) -> str:
         """Get a representation of the Dali channel."""
         return f"{self.__class__} object with id {hex(id(self))} ({self.channel_type} {self.dali_address})"
+
+
+class AsyncDaliChannel(DaliChannel):
+    """Async version of DaliChannel using AsyncDaliCommunicationRegister."""
+
+    def __init__(self, dali_address: int, dali_communication_register: AsyncDaliCommunicationRegister, update_interval: Optional[int] = None) -> None:
+        """Initialize the AsyncDaliChannel with DALI address, communication register, and optional update interval."""
+        self.dali_address = dali_address
+        self.dali_communication_register = dali_communication_register
+        self.channel_type = "Dali"
+        self.update_interval = update_interval or DEFAULT_SCAN_INTERVAL
+        self._config = ChannelConfig(
+            type=self.channel_type,
+            platform=self.platform,
+            device_class=self.device_class,
+            unit_of_measurement=self.unit_of_measurement,
+            icon=self.icon,
+            value_template=self.value_template,
+            update_interval=self.update_interval,
+        )
+        # Add any other async-specific initialization if needed
+
+    async def read_brightness(self) -> int:
+        """Asynchronously read the brightness value from the DALI channel."""
+        # Example async method for reading brightness
+        # Replace with actual async DALI/Modbus logic as needed
+        # await self.dali_communication_register.read() or similar
+        raise NotImplementedError("Implement async DALI read logic here.")
+
+    async def write_brightness(self, value: int) -> None:
+        """Asynchronously write the brightness value to the DALI channel."""
+        # Example async method for writing brightness
+        # await self.dali_communication_register.write(...)
+        raise NotImplementedError("Implement async DALI write logic here.")

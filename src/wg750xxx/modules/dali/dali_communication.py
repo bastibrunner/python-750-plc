@@ -5,7 +5,7 @@ import sys
 import time
 
 from wg750xxx.modbus.registers import Words
-from wg750xxx.modbus.state import AddressDict, ModbusConnection
+from wg750xxx.modbus.state import AddressDict, AsyncModbusConnection, ModbusConnection
 
 from .control_byte import ControlByte
 from .exceptions import DaliError
@@ -280,6 +280,115 @@ class DaliCommunicationRegister:
 
     def __str__(self) -> str:
         """Get a string representation of the DALI communication register."""
+        return (
+            f"Status: {self.status_byte.register} Control: {self.control_byte.register}"
+        )
+
+
+class AsyncDaliCommunicationRegister:
+    """Async version of DaliCommunicationRegister using AsyncModbusConnection."""
+
+    def __init__(
+        self, modbus_connection: AsyncModbusConnection, modbus_address: AddressDict
+    ) -> None:
+        """Initialize the AsyncDaliCommunicationRegister with the given connection and address."""
+        self.modbus_connection = modbus_connection
+        self.modbus_address = modbus_address
+        self.control_byte: ControlByte = ControlByte()
+        self.status_byte: StatusByte = StatusByte()
+        # Async: user must call async read_control_byte/read_status_byte after init
+
+    async def read_request(self) -> bool:
+        """Check if a receive request is pending asynchronously."""
+        return self.status_byte.receive_request != self.control_byte.receive_accept
+
+    async def receive_accept(self) -> None:
+        """Acknowledge the receive request asynchronously."""
+        self.control_byte.receive_accept = self.status_byte.receive_request
+        await self.modbus_connection.write_registers(
+            self.modbus_address["holding"], self.control_byte.register
+        )
+
+    async def read(self, wait: bool = False) -> DaliInputMessage:
+        """Asynchronously read a DALI input message, optionally waiting for a receive request."""
+        if wait:
+            await self.wait_for_receive_request()
+        words = await self.modbus_connection.read_input_registers(
+            self.modbus_address["input"], 3
+        )
+        dali_input_message = DaliInputMessage(words)
+        self.status_byte = dali_input_message.status_byte
+        if self.status_byte.receive_request != self.control_byte.receive_accept:
+            await self.receive_accept()
+        return dali_input_message
+
+    async def read_status_byte(self) -> None:
+        """Asynchronously read the status byte from the Modbus input register."""
+        value = await self.modbus_connection.read_input_register(
+            self.modbus_address["input"]
+        )
+        self.status_byte.value = value & 0xFF
+
+    async def read_control_byte(self) -> None:
+        """Asynchronously read the control byte from the Modbus holding register."""
+        value = await self.modbus_connection.read_holding_register(
+            self.modbus_address["holding"]
+        )
+        self.control_byte.value = value & 0xFF
+
+    async def write(
+        self,
+        dali_message: DaliOutputMessage,
+        response: bool = False,
+        timeout: float = 0.2,
+    ) -> DaliInputMessage | None:
+        """Asynchronously write a DALI message and optionally wait for a response."""
+        await self.read_status_byte()
+        await self.read_control_byte()
+        if await self.read_request():
+            data = await self.read()
+            log.warning(
+                "DALI master is requesting an unexpected read before write: %s", data
+            )
+            raise DaliError("DALI master is requesting an unexpected read.")
+        self.control_byte.transmit_request = not self.status_byte.transmit_accept
+        dali_message.control_byte = self.control_byte
+        await self.modbus_connection.write_registers(
+            self.modbus_address["holding"], dali_message.register
+        )
+        await self.wait_for_transmit_accept(timeout)
+        if response:
+            return await self.read(wait=False)
+        if await self.read_request():
+            data = await self.read()
+            log.warning(
+                "DALI master is requesting an unexpected read after writing %s \n Data in register: %s",
+                dali_message.register,
+                data,
+            )
+            raise DaliError("DALI master is requesting an unexpected read.")
+        return None
+
+    async def wait_for_receive_request(self, timeout: float = 0.2) -> None:
+        """Wait asynchronously for a receive request with a timeout."""
+        start_time = time.time()
+        await self.read_status_byte()
+        while self.status_byte.receive_request == self.control_byte.receive_accept:
+            await self.read_status_byte()
+            if time.time() - start_time > timeout:
+                raise TimeoutError("Timeout waiting for receive request")
+
+    async def wait_for_transmit_accept(self, timeout: float = 0.2) -> None:
+        """Wait asynchronously for transmit accept with a timeout."""
+        start_time = time.time()
+        await self.read_status_byte()
+        while self.status_byte.transmit_accept != self.control_byte.transmit_request:
+            await self.read_status_byte()
+            if time.time() - start_time > timeout:
+                raise TimeoutError("Timeout waiting for transmit accept")
+
+    def __str__(self) -> str:
+        """Return a string representation of the async DALI communication register."""
         return (
             f"Status: {self.status_byte.register} Control: {self.control_byte.register}"
         )

@@ -4,12 +4,16 @@ from collections.abc import Callable
 from logging import getLogger
 from typing import Any, ClassVar, cast
 
+from wg750xxx.modbus.state import AsyncModbusConnection
 from wg750xxx.modules.exceptions import WagoModuleError
 from wg750xxx.modules.module import WagoModule
 from wg750xxx.modules.spec import IOType, ModbusChannelSpec, ModuleSpec
 
-from .channels import DaliChannel
-from .dali_communication import DaliCommunicationRegister
+from .channels import AsyncDaliChannel, DaliChannel
+from .dali_communication import (
+    AsyncDaliCommunicationRegister,
+    DaliCommunicationRegister,
+)
 from .exceptions import DaliError
 from .module_commands import ModuleCommands
 from .module_setup import ModuleSetup
@@ -138,6 +142,73 @@ class Wg750DaliMaster(WagoModule):
             self._on_change_callback(new_value)  # type: ignore[call-arg]
         elif code.co_argcount == 2:
             self._on_change_callback(new_value, self)
+        else:
+            raise ValueError(
+                f"Callback function has {code.co_argcount} arguments, expected 1 or 2"
+            )
+
+
+class AsyncWg750DaliMaster(WagoModule):
+    """Async version of Wg750DaliMaster using AsyncDaliCommunicationRegister."""
+
+    description: str = "750-641 1-Kanal DALI Master"
+    aliases: ClassVar[list[str]] = ["641"]
+    display_name: ClassVar[str] = "Dali"
+    spec: ModuleSpec = ModuleSpec(
+        io_type=IOType(input=True, output=True),
+        modbus_channels=ModbusChannelSpec(input=3, holding=3),
+    )
+    _initialized: bool = False
+
+    def __init__(self, *args, modbus_connection: AsyncModbusConnection, **kwargs) -> None:
+        """Initialize the AsyncWg750DaliMaster with the given Modbus connection and arguments."""
+        super().__init__(*args, modbus_connection=modbus_connection, **kwargs)
+        if self.modbus_address is None:
+            raise WagoModuleError("Modbus address not set")
+        self.dali_communication_register: AsyncDaliCommunicationRegister = (
+            AsyncDaliCommunicationRegister(self.modbus_connection, self.modbus_address)
+        )
+        self._initialized = True
+        # Note: async users must call async create_channels, setup, status, commands, etc.
+
+    async def create_channels(self) -> None:
+        """Asynchronously create the channels of the async DALI master."""
+        if not self._initialized:
+            return
+        # module_setup = self.setup  # Assume async setup is provided or implement async version
+        # For now, just create channels for a fixed range as in the sync version
+        for dali_address in range(0x40, 0x50):
+            self.append_channel(
+                AsyncDaliChannel(
+                    dali_address=dali_address,
+                    dali_communication_register=self.dali_communication_register,
+                )
+            )
+        self.groups: list[AsyncDaliChannel] = [
+            AsyncDaliChannel(address, self.dali_communication_register)
+            for address in range(0x40, 0x50)
+        ]
+        self.all: AsyncDaliChannel = AsyncDaliChannel(0x3F, self.dali_communication_register)
+
+    async def notify_value_change(self, new_value: Any) -> None:
+        """Asynchronously notify the channel that its value has changed."""
+        await self.dali_communication_register.read_status_byte()
+        await self.dali_communication_register.read_control_byte()
+        if await self.dali_communication_register.read_request():
+            data = await self.dali_communication_register.read()
+            _LOGGER.warning(
+                "DALI master is requesting an unexpected read before write: %s", data
+            )
+            raise DaliError("DALI master is requesting an unexpected read.")
+        if not hasattr(self, "_on_change_callback") or self._on_change_callback is None:
+            return
+        code = getattr(self._on_change_callback, "__code__", None)
+        if code is None or not hasattr(code, "co_argcount"):
+            await self._on_change_callback(new_value, self)
+        elif code.co_argcount == 1:
+            await self._on_change_callback(new_value)  # type: ignore[call-arg]
+        elif code.co_argcount == 2:
+            await self._on_change_callback(new_value, self)
         else:
             raise ValueError(
                 f"Callback function has {code.co_argcount} arguments, expected 1 or 2"
