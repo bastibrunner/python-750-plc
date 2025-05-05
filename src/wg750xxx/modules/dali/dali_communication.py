@@ -1,4 +1,7 @@
-"""DALI Message."""
+"""DALI Message and Communication.
+
+This module defines DALI message classes and communication register interfaces for both synchronous and asynchronous DALI/Modbus operations.
+"""
 
 import logging
 import sys
@@ -16,13 +19,29 @@ trace = hasattr(sys, "gettrace") and sys.gettrace() is not None
 
 
 class DaliInputMessage:
-    """DALI Input Message."""
+    """Represents a DALI input message received from the DALI bus.
+
+    Provides access to DALI response, address, message bytes, and status byte, and supports conversion to and from Modbus register format.
+
+    Args:
+        register (Words): The Modbus register data representing the DALI message.
+
+    Attributes:
+        dali_response (int): The DALI response value.
+        dali_address (int): The DALI address.
+        message_3 (int): Message byte 3.
+        message_2 (int): Message byte 2.
+        message_1 (int): Message byte 1.
+        status_byte (StatusByte): The DALI status byte.
+        register (Words): The Modbus register representation.
+
+    """
 
     def __init__(self, register: Words) -> None:
         """Initialize the DALI input message.
 
         Args:
-            register: Words: The register.
+            register (Words): The Modbus register data representing the DALI message.
 
         """
         self.dali_response: int = 0
@@ -34,22 +53,45 @@ class DaliInputMessage:
         self.register: Words = register
 
     def __eq__(self, other: object) -> bool:
-        """Check if the DALI message is equal to another object."""
+        """Check if the DALI message is equal to another object.
+
+        Args:
+            other (object): The object to compare against.
+
+        Returns:
+            bool: True if the messages are equal, False otherwise.
+
+        """
         if isinstance(other, DaliInputMessage):
             return self.__dict__ == other.__dict__
         return False
 
     def __repr__(self) -> str:
-        """Represent the DALI message as a string."""
+        """Return a string representation of the DALI input message.
+
+        Returns:
+            str: The string representation.
+
+        """
         return f"{self.__class__.__name__} object at {hex(id(self))}: {self.__dict__}"
 
     def __str__(self) -> str:
-        """Represent the DALI message as a string."""
+        """Return a string representation of the DALI input message.
+
+        Returns:
+            str: The string representation.
+
+        """
         return f"{self.__dict__}"
 
     @property
     def register(self) -> Words:
-        """Full 6 byte value of the Dali Register."""
+        """Get the full 6-byte value of the DALI register.
+
+        Returns:
+            Words: The register representation of the DALI message.
+
+        """
         return Words(
             [
                 self.dali_response << 8 | self.status_byte.value,
@@ -60,7 +102,12 @@ class DaliInputMessage:
 
     @register.setter
     def register(self, words: Words) -> None:
-        """Set the DALI message from a 6 byte value."""
+        """Set the DALI message from a 6-byte register value.
+
+        Args:
+            words (Words): The register value to set.
+
+        """
         self.status_byte.value = words.value[0] & 0xFF
         self.dali_response = words.value[0] >> 8
         self.dali_address = words.value[1] & 0xFF
@@ -70,7 +117,22 @@ class DaliInputMessage:
 
 
 class DaliOutputMessage:
-    """DALI Output Message."""
+    """Represents a DALI output message to be sent to the DALI bus.
+
+    Supports construction of command, parameter, and brightness messages, and conversion to Modbus register format.
+
+    Args:
+        dali_address (int): The DALI address.
+        command_code (int | None): The command code.
+        parameter_2 (int | None): Optional parameter 2.
+        parameter_1 (int | None): Optional parameter 1.
+        command_extension (int | None): Optional command extension.
+        brightness (int | None): Optional brightness value.
+
+    Raises:
+        ValueError: If no valid command or brightness is provided, or if parameters are inconsistent.
+
+    """
 
     def __init__(
         self,
@@ -84,15 +146,15 @@ class DaliOutputMessage:
         """Initialize the DALI output message.
 
         Args:
-            dali_address: int: The DALI address.
-            command_code: int | None: The command code.
-            parameter_2: int | None: The parameter 2.
-            parameter_1: int | None: The parameter 1.
-            command_extension: int | None: The command extension.
-            brightness: int | None: The brightness.
+            dali_address (int): The DALI address.
+            command_code (int | None): The command code.
+            parameter_2 (int | None): Optional parameter 2.
+            parameter_1 (int | None): Optional parameter 1.
+            command_extension (int | None): Optional command extension.
+            brightness (int | None): Optional brightness value.
 
         Raises:
-            ValueError: If the command code is None and command_extension is None and brightness is None.
+            ValueError: If no valid command or brightness is provided, or if parameters are inconsistent.
 
         """
         if command_code is None and command_extension is None and brightness is None:
@@ -115,22 +177,45 @@ class DaliOutputMessage:
         self.control_byte: ControlByte = ControlByte()
 
     def __eq__(self, other: object) -> bool:
-        """Check if the DALI message is equal to another object."""
+        """Check if the DALI output message is equal to another object.
+
+        Args:
+            other (object): The object to compare against.
+
+        Returns:
+            bool: True if the messages are equal, False otherwise.
+
+        """
         if isinstance(other, DaliInputMessage):
             return self.__dict__ == other.__dict__
         return False
 
     def __repr__(self) -> str:
-        """Represent the DALI message as a string."""
+        """Return a string representation of the DALI output message.
+
+        Returns:
+            str: The string representation.
+
+        """
         return f"{self.__class__.__name__} object at {hex(id(self))}: {self.__dict__}"
 
     def __str__(self) -> str:
-        """Represent the DALI message as a string."""
+        """Return a string representation of the DALI output message.
+
+        Returns:
+            str: The string representation.
+
+        """
         return f"{self.__dict__}"
 
     @property
     def register(self) -> Words:
-        """Full 6 byte value of the Dali Register."""
+        """Get the full 6-byte value of the DALI register for this output message.
+
+        Returns:
+            Words: The register representation of the DALI output message.
+
+        """
         return Words(
             [
                 self.d0 << 8 | self.control_byte.value,
@@ -141,7 +226,10 @@ class DaliOutputMessage:
 
 
 class DaliCommunicationRegister:
-    """Represents the DALI communication registers."""
+    """Represents the DALI communication registers for synchronous Modbus operations.
+
+    Provides methods for reading and writing DALI messages, managing control and status bytes, and synchronizing with the DALI master.
+    """
 
     def __init__(
         self, modbus_connection: ModbusConnection, modbus_address: AddressDict
@@ -149,8 +237,8 @@ class DaliCommunicationRegister:
         """Initialize the DALI communication register.
 
         Args:
-            modbus_connection: ModbusConnection: The modbus connection.
-            modbus_address: AddressDict: The modbus address.
+            modbus_connection (ModbusConnection): The Modbus connection.
+            modbus_address (AddressDict): The Modbus address mapping.
 
         """
         self.modbus_connection = modbus_connection
@@ -161,21 +249,29 @@ class DaliCommunicationRegister:
         self.read_status_byte()
 
     def read_request(self) -> bool:
-        """Check if the DALI master is requesting a read."""
+        """Check if the DALI master is requesting a read.
+
+        Returns:
+            bool: True if a read is requested, False otherwise.
+
+        """
         return self.status_byte.receive_request != self.control_byte.receive_accept
 
     def receive_accept(self) -> None:
-        """Receive accept."""
+        """Acknowledge a receive request from the DALI master."""
         self.control_byte.receive_accept = self.status_byte.receive_request
         self.modbus_connection.write_registers(
             self.modbus_address["holding"], self.control_byte.register
         )
 
     def read(self, wait: bool = False) -> DaliInputMessage:
-        """Read the DALI message from the modbus channels.
+        """Read a DALI input message from the Modbus channels.
 
         Args:
-            wait: bool: Whether to wait for the receive request bit to be set by the DALI master.
+            wait (bool, optional): Whether to wait for the receive request bit to be set by the DALI master. Defaults to False.
+
+        Returns:
+            DaliInputMessage: The received DALI input message.
 
         """
         if wait:
@@ -191,7 +287,7 @@ class DaliCommunicationRegister:
         return dali_input_message
 
     def read_status_byte(self) -> None:
-        """Read the status byte from the modbus channels."""
+        """Read the status byte from the Modbus input register."""
         self.status_byte.value = (
             self.modbus_connection.read_input_register(
                 self.modbus_address["input"], True
@@ -200,7 +296,7 @@ class DaliCommunicationRegister:
         )
 
     def read_control_byte(self) -> None:
-        """Read the control byte from the modbus channels."""
+        """Read the control byte from the Modbus holding register."""
         self.control_byte.value = (
             self.modbus_connection.read_holding_register(
                 self.modbus_address["holding"], True
@@ -214,15 +310,19 @@ class DaliCommunicationRegister:
         response: bool = False,
         timeout: float = 0.2,
     ) -> DaliInputMessage | None:
-        """Write the DALI message.
+        """Write a DALI output message to the Modbus channels and optionally wait for a response.
 
         Args:
-            dali_message: DaliOutputMessage: The DALI message to write.
-            response: bool: Whether to wait for a response from the DALI message.
-            timeout: float: The timeout for the DALI message.
+            dali_message (DaliOutputMessage): The DALI message to write.
+            response (bool, optional): Whether to wait for a response. Defaults to False.
+            timeout (float, optional): Timeout for the operation in seconds. Defaults to 0.2.
 
         Returns:
-            DaliInputMessage: The DALI message response.
+            DaliInputMessage | None: The DALI message response, or None if not requested.
+
+        Raises:
+            DaliError: If the DALI master is requesting an unexpected read.
+            TimeoutError: If waiting for transmit/receive accept times out.
 
         """
         self.read_status_byte()
@@ -259,7 +359,15 @@ class DaliCommunicationRegister:
         return None
 
     def wait_for_receive_request(self, timeout: float = 0.2) -> None:
-        """Wait for the receive request."""
+        """Wait for a receive request from the DALI master, with a timeout.
+
+        Args:
+            timeout (float, optional): Timeout in seconds. Defaults to 0.2.
+
+        Raises:
+            TimeoutError: If waiting times out.
+
+        """
         start_time = time.time()
         timeout = timeout * (10 * trace)  # For debugging
         self.read_status_byte()
@@ -269,7 +377,15 @@ class DaliCommunicationRegister:
                 raise TimeoutError("Timeout waiting for receive request")
 
     def wait_for_transmit_accept(self, timeout: float = 0.2) -> None:
-        """Wait for the transmit accept."""
+        """Wait for transmit accept from the DALI master, with a timeout.
+
+        Args:
+            timeout (float, optional): Timeout in seconds. Defaults to 0.2.
+
+        Raises:
+            TimeoutError: If waiting times out.
+
+        """
         start_time = time.time()
         timeout = timeout * (10 * trace)
         self.read_status_byte()
@@ -279,19 +395,33 @@ class DaliCommunicationRegister:
                 raise TimeoutError("Timeout waiting for transmit accept")
 
     def __str__(self) -> str:
-        """Get a string representation of the DALI communication register."""
+        """Return a string representation of the DALI communication register.
+
+        Returns:
+            str: The string representation.
+
+        """
         return (
             f"Status: {self.status_byte.register} Control: {self.control_byte.register}"
         )
 
 
 class AsyncDaliCommunicationRegister:
-    """Async version of DaliCommunicationRegister using AsyncModbusConnection."""
+    """Asynchronous version of DaliCommunicationRegister using AsyncModbusConnection.
+
+    Provides async methods for reading and writing DALI messages, managing control and status bytes, and synchronizing with the DALI master.
+    """
 
     def __init__(
         self, modbus_connection: AsyncModbusConnection, modbus_address: AddressDict
     ) -> None:
-        """Initialize the AsyncDaliCommunicationRegister with the given connection and address."""
+        """Initialize the AsyncDaliCommunicationRegister with the given connection and address.
+
+        Args:
+            modbus_connection (AsyncModbusConnection): The async Modbus connection.
+            modbus_address (AddressDict): The Modbus address mapping.
+
+        """
         self.modbus_connection = modbus_connection
         self.modbus_address = modbus_address
         self.control_byte: ControlByte = ControlByte()
@@ -299,7 +429,12 @@ class AsyncDaliCommunicationRegister:
         # Async: user must call async read_control_byte/read_status_byte after init
 
     async def read_request(self) -> bool:
-        """Check if a receive request is pending asynchronously."""
+        """Check asynchronously if a receive request is pending.
+
+        Returns:
+            bool: True if a receive request is pending, False otherwise.
+
+        """
         return self.status_byte.receive_request != self.control_byte.receive_accept
 
     async def receive_accept(self) -> None:
@@ -310,7 +445,15 @@ class AsyncDaliCommunicationRegister:
         )
 
     async def read(self, wait: bool = False) -> DaliInputMessage:
-        """Asynchronously read a DALI input message, optionally waiting for a receive request."""
+        """Asynchronously read a DALI input message, optionally waiting for a receive request.
+
+        Args:
+            wait (bool, optional): Whether to wait for a receive request. Defaults to False.
+
+        Returns:
+            DaliInputMessage: The received DALI input message.
+
+        """
         if wait:
             await self.wait_for_receive_request()
         words = await self.modbus_connection.read_input_registers(
@@ -342,7 +485,21 @@ class AsyncDaliCommunicationRegister:
         response: bool = False,
         timeout: float = 0.2,
     ) -> DaliInputMessage | None:
-        """Asynchronously write a DALI message and optionally wait for a response."""
+        """Asynchronously write a DALI output message and optionally wait for a response.
+
+        Args:
+            dali_message (DaliOutputMessage): The DALI message to write.
+            response (bool, optional): Whether to wait for a response. Defaults to False.
+            timeout (float, optional): Timeout for the operation in seconds. Defaults to 0.2.
+
+        Returns:
+            DaliInputMessage | None: The DALI message response, or None if not requested.
+
+        Raises:
+            DaliError: If the DALI master is requesting an unexpected read.
+            TimeoutError: If waiting for transmit/receive accept times out.
+
+        """
         await self.read_status_byte()
         await self.read_control_byte()
         if await self.read_request():
@@ -370,7 +527,15 @@ class AsyncDaliCommunicationRegister:
         return None
 
     async def wait_for_receive_request(self, timeout: float = 0.2) -> None:
-        """Wait asynchronously for a receive request with a timeout."""
+        """Wait asynchronously for a receive request with a timeout.
+
+        Args:
+            timeout (float, optional): Timeout in seconds. Defaults to 0.2.
+
+        Raises:
+            TimeoutError: If waiting times out.
+
+        """
         start_time = time.time()
         await self.read_status_byte()
         while self.status_byte.receive_request == self.control_byte.receive_accept:
@@ -379,7 +544,15 @@ class AsyncDaliCommunicationRegister:
                 raise TimeoutError("Timeout waiting for receive request")
 
     async def wait_for_transmit_accept(self, timeout: float = 0.2) -> None:
-        """Wait asynchronously for transmit accept with a timeout."""
+        """Wait asynchronously for transmit accept with a timeout.
+
+        Args:
+            timeout (float, optional): Timeout in seconds. Defaults to 0.2.
+
+        Raises:
+            TimeoutError: If waiting times out.
+
+        """
         start_time = time.time()
         await self.read_status_byte()
         while self.status_byte.transmit_accept != self.control_byte.transmit_request:
@@ -388,7 +561,12 @@ class AsyncDaliCommunicationRegister:
                 raise TimeoutError("Timeout waiting for transmit accept")
 
     def __str__(self) -> str:
-        """Return a string representation of the async DALI communication register."""
+        """Return a string representation of the async DALI communication register.
+
+        Returns:
+            str: The string representation.
+
+        """
         return (
             f"Status: {self.status_byte.register} Control: {self.control_byte.register}"
         )

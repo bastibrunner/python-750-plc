@@ -23,14 +23,23 @@ ModbusChannelState = int | bool
 
 
 class ModbusChannelSpec:
-    """Class for representing the Modbus channel specification."""
+    """Class for representing the Modbus channel specification.
+
+    Args:
+        spec (Optional[dict[ModbusChannelType, int]]): Dictionary specifying the number of channels for each type.
+        **kwargs (int): Channel counts as keyword arguments.
+
+    Attributes:
+        _spec (dict[ModbusChannelType, int]): Internal mapping of channel types to counts.
+
+    """
 
     def __init__(self, spec: dict[ModbusChannelType, int] | None = None, **kwargs: int):
         """Initialize the ModbusChannelSpec.
 
         Args:
-            spec: The Modbus channel specification as a dictionary.
-            **kwargs: The Modbus channel specification as keyword arguments.
+            spec (Optional[dict[ModbusChannelType, int]]): Channel specification dictionary.
+            **kwargs (int): Channel counts as keyword arguments.
 
         """
         # Check if all keys in kwargs are in the ModbusChannelType enum
@@ -41,7 +50,15 @@ class ModbusChannelSpec:
         )
 
     def __getitem__(self, key: ModbusChannelType) -> int:
-        """Get the number of channels for a specific type."""
+        """Get the number of channels for a specific type.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+
+        Returns:
+            int: Number of channels for the type.
+
+        """
         if key not in get_args(ModbusChannelType):
             raise ValueError(f"Invalid channel type: {key}")
         if key not in self._spec:
@@ -49,23 +66,51 @@ class ModbusChannelSpec:
         return self._spec[key]
 
     def __setitem__(self, key: ModbusChannelType, value: int) -> None:
-        """Set the number of channels for a specific type."""
+        """Set the number of channels for a specific type.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+            value (int): Number of channels.
+
+        """
         if key not in get_args(ModbusChannelType):
             raise ValueError(f"Invalid channel type: {key}")
         self._spec[key] = value
 
     def __len__(self) -> int:
-        """Get the total number of channels."""
+        """Get the total number of channels.
+
+        Returns:
+            int: Total number of channels.
+
+        """
         return self.channel_count()
 
     def get(self, key: ModbusChannelType, default: int = 0) -> int:
-        """Get the number of channels for a specific type."""
+        """Get the number of channels for a specific type, with a default.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+            default (int): Default value if not present.
+
+        Returns:
+            int: Number of channels for the type.
+
+        """
         if key not in get_args(ModbusChannelType):
             raise ValueError(f"Invalid channel type: {key}")
         return self._spec.get(key, default)
 
     def __getattr__(self, key: str) -> int:
-        """Get the number of channels for a specific type."""
+        """Get the number of channels for a specific type as an attribute.
+
+        Args:
+            key (str): The channel type as a string.
+
+        Returns:
+            int: Number of channels for the type.
+
+        """
         # Only handle valid ModbusChannelType keys
         if key in get_args(ModbusChannelType):
             return self._spec.get(cast(ModbusChannelType, key), 0)
@@ -75,35 +120,72 @@ class ModbusChannelSpec:
         )
 
     def __setattr__(self, key: str, value: int) -> None:
-        """Set the number of channels for a specific type."""
+        """Set the number of channels for a specific type as an attribute.
+
+        Args:
+            key (str): The channel type as a string.
+            value (int): Number of channels.
+
+        """
         if key in get_args(ModbusChannelType):
             self._spec[cast(ModbusChannelType, key)] = value
         else:
             super().__setattr__(key, value)
 
     def __delattr__(self, key: str) -> None:
-        """Delete the number of channels for a specific type."""
+        """Delete the number of channels for a specific type as an attribute.
+
+        Args:
+            key (str): The channel type as a string.
+
+        """
         if key in get_args(ModbusChannelType):
             del self._spec[cast(ModbusChannelType, key)]
         else:
             super().__delattr__(key)
 
     def __repr__(self) -> str:
-        """Get the string representation of the ModbusChannelSpec."""
+        """Get the string representation of the ModbusChannelSpec.
+
+        Returns:
+            str: String representation.
+
+        """
         return f"ModbusChannelSpec({self._spec})"
 
     def __str__(self) -> str:
-        """Get the string representation of the ModbusChannelSpec."""
+        """Get the string representation of the ModbusChannelSpec.
+
+        Returns:
+            str: String representation.
+
+        """
         return f"ModbusChannelSpec({self._spec})"
 
     def __contains__(self, key: ModbusChannelType) -> bool:
-        """Check if the ModbusChannelSpec contains a specific type."""
+        """Check if the ModbusChannelSpec contains a specific type.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+
+        Returns:
+            bool: True if present, False otherwise.
+
+        """
         if key not in get_args(ModbusChannelType):
             raise ValueError(f"Invalid channel type: {key}")
         return key in self._spec
 
     def channel_count(self, key: ModbusChannelType | None = None) -> int:
-        """Get the number of channels for a specific type."""
+        """Get the number of channels for a specific type, or total if key is None.
+
+        Args:
+            key (Optional[ModbusChannelType]): The channel type, or None for total.
+
+        Returns:
+            int: Number of channels.
+
+        """
         if key is None:
             return sum(self._spec.values())
         if key not in get_args(ModbusChannelType):
@@ -111,7 +193,12 @@ class ModbusChannelSpec:
         return self._spec[key]
 
     def items(self) -> ItemsView[ModbusChannelType, int]:
-        """Get the items of the ModbusChannelSpec."""
+        """Get the items of the ModbusChannelSpec.
+
+        Returns:
+            ItemsView[ModbusChannelType, int]: Items view of the spec.
+
+        """
         return self._spec.items()
 
 
@@ -136,7 +223,19 @@ def auto_reconnect(func: Callable, retries: int = 3) -> Callable:
 
 
 class ModbusState:
-    """Class for handling the state of a Modbus connection."""
+    """Class for handling the state of a Modbus connection.
+
+    Args:
+        state_width (Optional[ModbusChannelSpec]): Channel spec for state width.
+        state (Optional[ModbusState | dict]): State to initialize from.
+
+    Attributes:
+        coil (Bits): Coil state.
+        discrete (Bits): Discrete input state.
+        input (Words): Input register state.
+        holding (Words): Holding register state.
+
+    """
 
     def __init__(
         self,
@@ -146,8 +245,8 @@ class ModbusState:
         """Initialize the ModbusState.
 
         Args:
-            state_width: The width of the state.
-            state: The state to initialize the ModbusState with.
+            state_width (Optional[ModbusChannelSpec]): Channel spec for state width.
+            state (Optional[ModbusState | dict]): State to initialize from.
 
         """
         if state_width is not None:
@@ -195,19 +294,43 @@ class ModbusState:
             raise ValueError("Either state_width or state must be provided")
 
     def __getitem__(self, key: ModbusChannelType) -> Words | Bits:
-        """Get the state of a specific channel type."""
+        """Get the state of a specific channel type.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+
+        Returns:
+            Words | Bits: State for the channel type.
+
+        """
         return getattr(self, key)
 
     def __setitem__(self, key: ModbusChannelType, value: Words | Bits) -> None:
-        """Set the state of a specific channel type."""
+        """Set the state of a specific channel type.
+
+        Args:
+            key (ModbusChannelType): The channel type.
+            value (Words | Bits): State to set.
+
+        """
         setattr(self, key, value)
 
     def __len__(self) -> int:
-        """Get the total number of channels in the ModbusState."""
+        """Get the total number of channels in the ModbusState.
+
+        Returns:
+            int: Total number of channels.
+
+        """
         return len(self.coil) + len(self.discrete) + len(self.input) + len(self.holding)
 
     def copy(self) -> "ModbusState":
-        """Create a copy of the ModbusState."""
+        """Create a copy of the ModbusState.
+
+        Returns:
+            ModbusState: A new copy of the state.
+
+        """
         new_state = ModbusState.__new__(ModbusState)
         new_state.coil = self.coil.copy()
         new_state.discrete = self.discrete.copy()
@@ -218,7 +341,16 @@ class ModbusState:
     def get_changed_addresses(
         self, other: Self, channel_types: Optional[list[ModbusChannelType]] = None
     ) -> dict[ModbusChannelType, set[int]]:
-        """Get the addresses that have changed between the current state and the previous state."""
+        """Get the addresses that have changed between the current state and the previous state.
+
+        Args:
+            other (ModbusState): The state to compare against.
+            channel_types (Optional[list[ModbusChannelType]]): Channel types to check.
+
+        Returns:
+            dict[ModbusChannelType, set[int]]: Mapping of channel types to changed addresses.
+
+        """
         changed_addresses: dict[ModbusChannelType, set[int]] = {}
         if channel_types is None:
             channel_types = list(get_args(ModbusChannelType))
@@ -249,7 +381,7 @@ class ModbusConnection:
     Used to update and cache the state of the modules connected to the hub.
 
     Args:
-        modbus_tcp_client: The Modbus TCP client to use for the connection.
+        modbus_tcp_client (ModbusTcpClient): The Modbus TCP client to use for the connection.
         count_bits_analog_in: The number of bits in the analog input registers.
         count_bits_analog_out: The number of bits in the analog output registers.
         count_bits_digital_in: The number of bits in the digital input registers.
@@ -269,9 +401,9 @@ class ModbusConnection:
         """Initialize the ModbusConnection.
 
         Args:
-            modbus_tcp_client: The Modbus TCP client to use for communication.
-            bits_in_state: Dictionary specifying the number of bits for each channel type.
-            update_interval: The interval in milliseconds between updates.
+            modbus_tcp_client (ModbusTcpClient): The Modbus TCP client to use for communication.
+            bits_in_state (ModbusChannelSpec): Channel spec for state width.
+            update_interval (int): Update interval in milliseconds.
 
         """
         self.modbus_tcp_client = modbus_tcp_client
@@ -439,7 +571,12 @@ class ModbusConnection:
         self,
         states_to_update: list[ModbusChannelType] | ModbusChannelType | None = None,
     ) -> None:
-        """Update the state of the ModbusConnection."""
+        """Update the state of the ModbusConnection.
+
+        Args:
+            states_to_update (Optional[list[ModbusChannelType] | ModbusChannelType]): Channel types to update.
+
+        """
         if states_to_update is None:
             states_to_update = ["coil", "discrete", "input", "holding"]
         if isinstance(states_to_update, str):
@@ -472,7 +609,13 @@ class ModbusConnection:
     def _notify_channels_of_changes(
         self, channel_type: ModbusChannelType, changed_addresses: set[int]
     ) -> None:
-        """Notify registered channels about changes in their addresses."""
+        """Notify registered channels about changes in their addresses.
+
+        Args:
+            channel_type (ModbusChannelType): The channel type.
+            changed_addresses (set[int]): Set of changed addresses.
+
+        """
         for address in changed_addresses:
             if address in self._channel_registry[channel_type]:
                 for channel in self._channel_registry[channel_type][address]:
@@ -558,11 +701,11 @@ class ModbusConnection:
         """Set the update interval for the continuous update thread.
 
         Args:
-            interval: Time in milliseconds between updates for all state types.
-            input_interval: Time in milliseconds between input register updates.
-            holding_interval: Time in milliseconds between holding register updates.
-            discrete_interval: Time in milliseconds between discrete input updates.
-            coil_interval: Time in milliseconds between coil updates.
+            interval (Optional[int]): Time in milliseconds between updates for all state types.
+            input_interval (Optional[int]): Time in milliseconds between input register updates.
+            holding_interval (Optional[int]): Time in milliseconds between holding register updates.
+            discrete_interval (Optional[int]): Time in milliseconds between discrete input updates.
+            coil_interval (Optional[int]): Time in milliseconds between coil updates.
 
         """
         # Set individual intervals if provided
@@ -613,7 +756,16 @@ class ModbusConnection:
         self._update_thread = None
 
     def read_input_register(self, address: int, update: bool = False) -> int:
-        """Read a single input register at the specified address."""
+        """Read a single input register value.
+
+        Args:
+            address (int): Register address.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            int: Register value.
+
+        """
         if update:
             self._update_input_state(address, 1)
 
@@ -625,7 +777,17 @@ class ModbusConnection:
     def read_input_registers(
         self, address: int, width: int, update: bool = False
     ) -> Words:
-        """Read multiple input registers starting at the specified address."""
+        """Read multiple input register values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of registers to read.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            Words: Register values.
+
+        """
         if update:
             self._update_input_state(address, width)
 
@@ -638,7 +800,16 @@ class ModbusConnection:
         return Words([registers])
 
     def read_holding_register(self, address: int, update: bool = False) -> int:
-        """Read a single holding register at the specified address."""
+        """Read a single holding register value.
+
+        Args:
+            address (int): Register address.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            int: Register value.
+
+        """
         if update:
             self._update_holding_state(address, 1)
 
@@ -650,7 +821,17 @@ class ModbusConnection:
     def read_holding_registers(
         self, address: int, width: int, update: bool = False
     ) -> Words:
-        """Read multiple holding registers starting at the specified address."""
+        """Read multiple holding register values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of registers to read.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            Words: Register values.
+
+        """
         if update:
             self._update_holding_state(address, width)
 
@@ -663,7 +844,16 @@ class ModbusConnection:
         return Words([registers])
 
     def read_discrete_input(self, address: int, update: bool = False) -> bool:
-        """Read a discrete input at the specified address."""
+        """Read a single discrete input value.
+
+        Args:
+            address (int): Input address.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            bool: Input value.
+
+        """
         if update:
             self._update_discrete_state(address, 1)
 
@@ -675,12 +865,15 @@ class ModbusConnection:
     def read_discrete_inputs(
         self, address: int, width: int, update: bool = False
     ) -> Bits:
-        """Read the values of a range of discrete inputs.
+        """Read multiple discrete input values.
 
         Args:
-            address: The address of the first discrete input to read.
-            width: The number of discrete inputs to read.
-            update: Whether to update the state of the discrete inputs.
+            address (int): Start address.
+            width (int): Number of inputs to read.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            Bits: Input values.
 
         """
         if update:
@@ -696,7 +889,16 @@ class ModbusConnection:
         return value
 
     def read_coil(self, address: int, update: bool = False) -> bool:
-        """Read a coil at the specified address."""
+        """Read a single coil value.
+
+        Args:
+            address (int): Coil address.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            bool: Coil value.
+
+        """
         if update:
             self._update_coil_state(address, 1)
 
@@ -706,12 +908,15 @@ class ModbusConnection:
         return bool(coil_value)
 
     def read_coils(self, address: int, width: int, update: bool = False) -> Bits:
-        """Read the values of a range of coils.
+        """Read multiple coil values.
 
         Args:
-            address: The address of the first coil to read.
-            width: The number of coils to read.
-            update: Whether to update the state before reading.
+            address (int): Start address.
+            width (int): Number of coils to read.
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            Bits: Coil values.
 
         """
         if update:
@@ -727,11 +932,11 @@ class ModbusConnection:
 
     @auto_reconnect
     def write_coil(self, address: int, value: bool) -> None:
-        """Set the state of a single coil.
+        """Write a single coil value.
 
         Args:
-            address: The address of the coil to set.
-            value: The value to set the coil to.
+            address (int): Coil address.
+            value (bool): Value to write.
 
         """
         log.debug("Writing coil 0x%s Value: %s", f"{address:04x}", value)
@@ -740,11 +945,11 @@ class ModbusConnection:
 
     @auto_reconnect
     def write_coils(self, address: int, bits: Bits) -> None:
-        """Set the state of a range of coils.
+        """Write multiple coil values.
 
         Args:
-            address: The address of the first coil to set.
-            bits: The values to set the coils to.
+            address (int): Start address.
+            bits (Bits): Values to write.
 
         """
         log.debug(
@@ -758,11 +963,11 @@ class ModbusConnection:
 
     @auto_reconnect
     def write_register(self, address: int, value: int) -> None:
-        """Write a value to a single 16-bit register.
+        """Write a single holding register value.
 
         Args:
-            address: The address of the register to set.
-            value: The value to set the register to.
+            address (int): Register address.
+            value (int): Value to write.
 
         """
         log.debug(
@@ -776,11 +981,11 @@ class ModbusConnection:
 
     @auto_reconnect
     def write_registers(self, address: int, registers: Words) -> None:
-        """Write a value to a range of 16-bit registers.
+        """Write multiple holding register values.
 
         Args:
-            address: The address of the first register to set.
-            registers: The values to set the registers to.
+            address (int): Start address.
+            registers (Words): Values to write.
 
         """
         log.debug(
@@ -796,7 +1001,13 @@ class ModbusConnection:
     def register_channel_callback(
         self, modbus_channel: "ModbusChannel", object: object
     ) -> None:
-        """Register a callback to be called when a channel value changes."""
+        """Register a callback for a channel.
+
+        Args:
+            modbus_channel (ModbusChannel): The channel to register.
+            object (object): The object to notify.
+
+        """
         if modbus_channel.channel_type not in self._channel_registry:
             log.warning(
                 "Cannot register callback for unsupported channel type: %s",
@@ -819,7 +1030,13 @@ class ModbusConnection:
     def unregister_channel_callback(
         self, modbus_channel: "ModbusChannel", object: Any
     ) -> None:
-        """Unregister a callback for a channel."""
+        """Unregister a callback for a channel.
+
+        Args:
+            modbus_channel (ModbusChannel): The channel to unregister.
+            object (object): The object to remove.
+
+        """
         if (
             modbus_channel.channel_type in self._channel_registry
             and modbus_channel.address
@@ -836,16 +1053,26 @@ class ModbusChannel:
     """Base Class for Modbus Channel representation.
 
     All Modbus Channel types inherit from this class.
+
+    Args:
+        address (int): The Modbus address for the channel.
+        modbus_connection (ModbusConnection): The Modbus connection instance.
+
+    Attributes:
+        address (int): The Modbus address for the channel.
+        modbus_connection (ModbusConnection): The Modbus connection instance.
+        channel_type (ClassVar[ModbusChannelType | None]): The type of the channel.
+
     """
 
     channel_type: ClassVar[ModbusChannelType | None] = None
 
     def __init__(self, address: int, modbus_connection: ModbusConnection) -> None:
-        """Initialize the Modbus Channel.
+        """Initialize a ModbusChannel instance.
 
         Args:
-            address: The address of the channel.
-            modbus_connection: The modbus connection to use.
+            address (int): The Modbus address for the channel.
+            modbus_connection (ModbusConnection): The Modbus connection instance.
 
         """
         self.address = address
@@ -855,28 +1082,33 @@ class ModbusChannel:
             raise ValueError(f"Channel type not set in {self.__class__.__name__}")
 
     def __repr__(self) -> str:
-        """Get a representation of the channel."""
+        """Return a string representation of the ModbusChannel.
+
+        Returns:
+            str: String representation.
+
+        """
         return f"{self.__class__.__name__} object with id {hex(id(self))} (address={self.address}, channel_type={self.channel_type})"
 
     @abstractmethod
     def read(self, update: bool = False) -> int | bool:
-        """Read the state of the channel.
+        """Read the value from the channel.
 
         Args:
-            update: Whether to read the state of the channel from the modbus connection.
+            update (bool): Whether to update state before reading.
 
         Returns:
-            The state of the channel. Must be implemented by a subclass.
+            int | bool: Value read from the channel.
 
         """
         raise NotImplementedError
 
     @abstractmethod
-    def write(self, value: Any) -> None:  # pylint: disable=unused-argument
-        """Update the state of the channel.
+    def write(self, value: Any) -> None:
+        """Write a value to the channel.
 
         Args:
-            value: The value to write to the channel.
+            value (Any): Value to write.
 
         """
         if self.channel_type not in ["coil", "holding"]:
@@ -885,25 +1117,51 @@ class ModbusChannel:
         raise NotImplementedError
 
     def read_lsb(self, update: bool = False) -> int:
-        """Read the least significant byte of the channel."""
+        """Read the least significant byte from the channel.
+
+        Args:
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            int: Least significant byte value.
+
+        """
         raise TypeError(
             "This channel does not support reading the least significant byte"
         )
 
     def read_msb(self, update: bool = False) -> int:
-        """Read the most significant byte of the channel."""
+        """Read the most significant byte from the channel.
+
+        Args:
+            update (bool): Whether to update state before reading.
+
+        Returns:
+            int: Most significant byte value.
+
+        """
         raise TypeError(
             "This channel does not support reading the most significant byte"
         )
 
     def write_lsb(self, value: int) -> None:
-        """Write the least significant byte of the channel."""
+        """Write the least significant byte to the channel.
+
+        Args:
+            value (int): Value to write.
+
+        """
         raise TypeError(
             "This channel does not support reading the most significant byte"
         )
 
     def write_msb(self, value: int) -> None:
-        """Write the most significant byte of the channel."""
+        """Write the most significant byte to the channel.
+
+        Args:
+            value (int): Value to write.
+
+        """
         raise TypeError(
             "This channel does not support writing the most significant byte"
         )
@@ -915,12 +1173,15 @@ class ModbusChannel:
         address: AddressDict,
         modbus_connection: ModbusConnection,
     ) -> Self:
-        """Create a subclass of the given type.
+        """Create a ModbusChannel instance for the given type and address.
 
         Args:
-            modbus_channel_type: The type of the channel to get the subclass for.
-            address: The address of the channel to create.
-            modbus_connection: The modbus connection to use.
+            modbus_channel_type (ModbusChannelType): The channel type.
+            address (AddressDict): Address mapping.
+            modbus_connection (ModbusConnection): The Modbus connection instance.
+
+        Returns:
+            Self: ModbusChannel instance.
 
         """
         for subclass in cls.__subclasses__():
@@ -940,12 +1201,15 @@ class ModbusChannel:
         address: AddressDict,
         modbus_connection: ModbusConnection,
     ) -> dict[ModbusChannelType, list[Self]]:
-        """Create a list of channels of the given type.
+        """Create multiple ModbusChannel instances for the given spec and address mapping.
 
         Args:
-            count: The number of channels to create.
-            address: The address of the first channel to create.
-            modbus_connection: The modbus connection to use.
+            count (ModbusChannelSpec): Channel spec for counts.
+            address (AddressDict): Address mapping.
+            modbus_connection (ModbusConnection): The Modbus connection instance.
+
+        Returns:
+            dict[ModbusChannelType, list[Self]]: Mapping of channel types to lists of channels.
 
         """
         return {
@@ -1102,7 +1366,19 @@ class Input(ModbusChannel):
 
 
 class AsyncModbusConnection:
-    """Async version of ModbusConnection using AsyncModbusTcpClient."""
+    """Asynchronous Modbus connection for non-blocking operations.
+
+    Args:
+        modbus_tcp_client (AsyncModbusTcpClient): The async Modbus TCP client.
+        bits_in_state (ModbusChannelSpec): Channel spec for state width.
+        update_interval (int): Update interval in milliseconds.
+
+    Attributes:
+        modbus_tcp_client (AsyncModbusTcpClient): The async Modbus TCP client.
+        bits_in_state (ModbusChannelSpec): Channel spec for state width.
+        update_interval (int): Update interval in milliseconds.
+
+    """
 
     def __init__(
         self,
@@ -1110,7 +1386,14 @@ class AsyncModbusConnection:
         bits_in_state: ModbusChannelSpec,
         update_interval: int = DEFAULT_SCAN_INTERVAL,
     ) -> None:
-        """Initialize the AsyncModbusConnection with the given client, state, and update interval."""
+        """Initialize the AsyncModbusConnection.
+
+        Args:
+            modbus_tcp_client (AsyncModbusTcpClient): The async Modbus TCP client.
+            bits_in_state (ModbusChannelSpec): Channel spec for state width.
+            update_interval (int): Update interval in milliseconds.
+
+        """
         self.modbus_tcp_client = modbus_tcp_client
         self.bits_in_state: ModbusChannelSpec = bits_in_state
         self.state: ModbusState = ModbusState(
@@ -1125,61 +1408,121 @@ class AsyncModbusConnection:
         # Note: Do not implement threading/continuous update logic here
 
     async def reconnect(self) -> None:
-        """Reconnect the Modbus TCP client if the socket is not open."""
+        """Reconnect to the Modbus server asynchronously."""
         if not await self.modbus_tcp_client.is_socket_open():
             await self.modbus_tcp_client.connect()
 
     async def read_input_registers(self, address: int, width: int) -> Words:
-        """Read input registers asynchronously from the Modbus device."""
+        """Asynchronously read multiple input register values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of registers to read.
+
+        Returns:
+            Words: Register values.
+
+        """
         result = await self.modbus_tcp_client.read_input_registers(address, count=width)
         if hasattr(result, "registers"):
             return Words(result.registers)
         raise ModbusCommunicationError("Failed to read input registers")
 
     async def read_holding_registers(self, address: int, width: int) -> Words:
-        """Read holding registers asynchronously from the Modbus device."""
+        """Asynchronously read multiple holding register values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of registers to read.
+
+        Returns:
+            Words: Register values.
+
+        """
         result = await self.modbus_tcp_client.read_holding_registers(address, count=width)
         if hasattr(result, "registers"):
             return Words(result.registers)
         raise ModbusCommunicationError("Failed to read holding registers")
 
     async def read_discrete_inputs(self, address: int, width: int) -> Bits:
-        """Read discrete inputs asynchronously from the Modbus device."""
+        """Asynchronously read multiple discrete input values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of inputs to read.
+
+        Returns:
+            Bits: Input values.
+
+        """
         result = await self.modbus_tcp_client.read_discrete_inputs(address, count=width)
         if hasattr(result, "bits"):
             return Bits(result.bits, size=width)
         raise ModbusCommunicationError("Failed to read discrete inputs")
 
     async def read_coils(self, address: int, width: int) -> Bits:
-        """Read coils asynchronously from the Modbus device."""
+        """Asynchronously read multiple coil values.
+
+        Args:
+            address (int): Start address.
+            width (int): Number of coils to read.
+
+        Returns:
+            Bits: Coil values.
+
+        """
         result = await self.modbus_tcp_client.read_coils(address, count=width)
         if hasattr(result, "bits"):
             return Bits(result.bits, size=width)
         raise ModbusCommunicationError("Failed to read coils")
 
     async def write_coil(self, address: int, value: bool) -> None:
-        """Write a single coil asynchronously to the Modbus device."""
+        """Asynchronously write a single coil value.
+
+        Args:
+            address (int): Coil address.
+            value (bool): Value to write.
+
+        """
         result = await self.modbus_tcp_client.write_coil(address, value)
         if not result.isError():
             return
         raise ModbusCommunicationError("Failed to write coil")
 
     async def write_coils(self, address: int, bits: Bits) -> None:
-        """Write multiple coils asynchronously to the Modbus device."""
+        """Asynchronously write multiple coil values.
+
+        Args:
+            address (int): Start address.
+            bits (Bits): Values to write.
+
+        """
         result = await self.modbus_tcp_client.write_coils(address, bits.bits)
         if not result.isError():
             return
         raise ModbusCommunicationError("Failed to write coils")
 
     async def write_register(self, address: int, value: int) -> None:
-        """Write a single register asynchronously to the Modbus device."""
+        """Asynchronously write a single holding register value.
+
+        Args:
+            address (int): Register address.
+            value (int): Value to write.
+
+        """
         result = await self.modbus_tcp_client.write_register(address, value)
         if not result.isError():
             return
         raise ModbusCommunicationError("Failed to write register")
 
     async def write_registers(self, address: int, registers: Words) -> None:
-        """Write multiple registers asynchronously to the Modbus device."""
+        """Asynchronously write multiple holding register values.
+
+        Args:
+            address (int): Start address.
+            registers (Words): Values to write.
+
+        """
         result = await self.modbus_tcp_client.write_registers(address, registers.words)
         if not result.isError():
             return

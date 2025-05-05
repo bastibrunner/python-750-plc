@@ -11,7 +11,17 @@ from .counter_communication import CounterCommunicationRegister
 
 
 class Wg750Counter(WagoModule):
-    """750-404 4-Kanal Zähler."""
+    """Wago 750-404 4-Channel Counter Module.
+
+    Represents a 4-channel counter module (750-404) for Wago systems, providing integration with Modbus and channel creation logic.
+
+    Attributes:
+        description (str): Human-readable description of the module.
+        aliases (ClassVar[list[str]]): List of alternative identifiers for the module.
+        display_name (ClassVar[str]): Display name for the module.
+        spec (ModuleSpec): Module specification including IO type and Modbus channel configuration.
+
+    """
 
     description: str = "750-404 4-Kanal Zähler"
     aliases: ClassVar[list[str]] = ["404", "404_001", "404_004"]
@@ -22,7 +32,14 @@ class Wg750Counter(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create channels for the module."""
+        """Create and append the 32-bit counter channel for this module.
+
+        Raises:
+            WagoModuleError: If the Modbus address is not set for the module.
+
+        This method instantiates a Counter32Bit channel using the module's Modbus connection and address, and appends it to the module's channel list.
+
+        """
         if self.modbus_address is None:
             raise WagoModuleError("Can not create channels, modbus address is not set")
         self.append_channel(

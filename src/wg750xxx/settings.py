@@ -6,7 +6,21 @@ from .const import DEFAULT_SCAN_INTERVAL
 
 
 class ChannelConfig(BaseModel):
-    """Channel Settings."""
+    """Configuration for a single channel in a Wago module.
+
+    Attributes:
+        name (Optional[str]): The name of the channel.
+        type (str): The type of the channel.
+        platform (Optional[str]): The platform of the channel.
+        device_class (Optional[str]): The device class of the channel.
+        unit_of_measurement (Optional[str]): The unit of measurement.
+        icon (Optional[str]): The icon for the channel.
+        value_template (Optional[str]): The value template for the channel.
+        index (Optional[int]): The index of the channel.
+        module_id (Optional[str]): The ID of the parent module.
+        update_interval (Optional[int]): The update interval in milliseconds.
+
+    """
 
     name: str | None = Field(description="The name of the channel", default=None)
     type: str = Field(description="The type of the channel")
@@ -34,7 +48,12 @@ class ChannelConfig(BaseModel):
 
     @property
     def id(self) -> str:
-        """Generate a unique id for the channel."""
+        """Generate a unique id for the channel.
+
+        Returns:
+            str: The unique channel ID string.
+
+        """
 
         return (
             f"{self.module_id}_{self.index}_{str(self.type).replace(' ', '_').lower()}"
@@ -42,7 +61,16 @@ class ChannelConfig(BaseModel):
 
 
 class ModuleConfig(BaseModel):
-    """Connected Modules Settings."""
+    """Configuration for a connected Wago module.
+
+    Attributes:
+        name (str): The name of the module.
+        type (str): The type of the module.
+        index (Optional[int]): The index/position of the module.
+        update_interval (int): The update interval in milliseconds.
+        channels (Optional[list[ChannelConfig]]): The channels of the module.
+
+    """
 
     name: str = Field(description="The name of the module")
     type: str = Field(description="The type of the module")
@@ -59,13 +87,26 @@ class ModuleConfig(BaseModel):
 
     @property
     def id(self) -> str:
-        """Generate a unique id for the module."""
+        """Generate a unique id for the module.
+
+        Returns:
+            str: The unique module ID string.
+
+        """
 
         return f"{self.index}_{str(self.type).replace(' ', '_').lower()}"
 
 
 class HubConfig(BaseModel):
-    """Hub Settings."""
+    """Configuration for the Wago Modbus TCP hub.
+
+    Attributes:
+        host (str): The hostname or IP address of the Wago Modbus TCP server.
+        port (int): The port of the Wago Modbus TCP server.
+        modules (list[ModuleConfig]): The modules of the hub.
+        update_interval (int): The global update interval in milliseconds.
+
+    """
 
     host: str = Field(
         description="The hostname or IP address of the Wago Modbus TCP server"
@@ -81,7 +122,13 @@ class HubConfig(BaseModel):
 
 
 class ModbusSettings(BaseModel):
-    """Settings for the Modbus server."""
+    """Settings for the Modbus server connection.
+
+    Attributes:
+        server (str): The hostname or IP address of the Wago Modbus TCP server.
+        port (int): The port of the Wago Modbus TCP server.
+
+    """
 
     server: str = Field(
         description="The hostname or IP address of the Wago Modbus TCP server"

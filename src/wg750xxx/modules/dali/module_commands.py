@@ -1,4 +1,7 @@
-"""Dali commands."""
+"""Dali module commands.
+
+This module defines the ModuleCommands class for sending module-level DALI commands, including device-type specific operations.
+"""
 
 # pylint: disable=unused-variable,too-many-public-methods
 import logging
@@ -9,13 +12,16 @@ log = logging.getLogger(__name__)
 
 
 class ModuleCommands:
-    """DALI commands."""
+    """DALI module command interface.
+
+    Provides methods for sending module-level DALI commands, such as device-type specific operations.
+    """
 
     def __init__(self, dali_communication_register: DaliCommunicationRegister) -> None:
-        """Initialize the DALI commands.
+        """Initialize the DALI module command interface.
 
         Args:
-            dali_communication_register: DaliCommunicationRegister: The DALI communication register.
+            dali_communication_register (DaliCommunicationRegister): The DALI communication register.
 
         """
         log.debug("Initializing DaliCommands %s", id(self))
@@ -26,7 +32,7 @@ class ModuleCommands:
 
     # 18. Senden der Device Type spezifischen DALI-Befehle
     def send_device_type_specific_dali_commands(self) -> None:
-        """Send device type specific DALI commands."""
+        """Send device type specific DALI commands to the module."""
         self.dali_communication_register.write(
             DaliOutputMessage(command_extension=0x12)
         )

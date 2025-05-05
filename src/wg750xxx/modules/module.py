@@ -25,19 +25,19 @@ log = logging.getLogger(__name__)
 class WagoModule:
     """Base class for all Wago modules.
 
-    This class is used to create a new WagoModule. It is not meant to be used directly. Create a subclass for each module type.
+    This class provides the foundational interface and logic for all Wago modules. It should not be instantiated directly; instead, create a subclass for each specific module type.
 
-    Class variables (must be set in subclass):
-    - spec: ModuleSpec: The specification of the module.
-    - display_name: str: The display name of the module.
-    - aliases: list[str]: A list of aliases for the module.
-    - description: str: The description of the module.
+    Class Variables (to be set in subclass):
+        spec (ModuleSpec): The specification of the module.
+        display_name (str): The display name of the module.
+        aliases (list[str]): List of aliases for the module.
+        description (str): Description of the module.
 
-    Instance properties:
-    - modbus_connection: ModbusConnection: The modbus connection of the module.
-    - modbus_address: AddressDict: The modbus address of the module. AddressDict is a dictionary the addresses of each type of modbus channel of the module.
-    - modbus_channels: dict[ChannelType,list[ModbusChannelPrototype]]: The modbus channels of the module.
-    - channels: Optional[WagoChannels]: The logical channels of the module. Can be None if the module does not have any logical channels.
+    Instance Attributes:
+        modbus_connection (ModbusConnection): The Modbus connection for the module.
+        modbus_address (AddressDict): The Modbus address mapping for the module.
+        modbus_channels (dict[ModbusChannelType, list[ModbusChannel]]): The Modbus channels for the module.
+        channels (Optional[list[WagoChannel]]): Logical channels of the module, or None if not present.
     """
 
     spec: ModuleSpec = ModuleSpec()
@@ -55,24 +55,23 @@ class WagoModule:
         update_interval: int | None = None,
         config: ModuleConfig | None = None,
     ) -> Self:
-        """Create a new WagoModule using the factory pattern.
+        """Create a new WagoModule instance based on the module_identifier.
 
-        This method will iterate over all subclasses of WagoModule and return the first one that matches the module_identifier.
-        If no subclass is found, it will raise a NotImplementedError.
+        Iterates over all subclasses of WagoModule and returns the first one whose aliases match the given module_identifier.
 
         Args:
-            index: int: The index of the module.
-            modbus_connection: ModbusConnection: The modbus connection of the module.
-            module_identifier: ModuleIdentifier: The identifier of the module.
-            modbus_address: AddressDict: The modbus address of the module.
-            config: ModuleConfig | None: The configuration of the module.
-            update_interval: int | None: The update interval of the module.
+            index (int): The index of the module on the bus.
+            module_identifier (ModuleIdentifier): The identifier for the module type.
+            modbus_address (AddressDict): The Modbus address mapping for the module.
+            modbus_connection (ModbusConnection): The Modbus connection instance.
+            update_interval (Optional[int]): The update interval in milliseconds.
+            config (Optional[ModuleConfig]): Optional configuration for the module.
 
         Returns:
-            WagoModule: The created WagoModule.
+            Self: An instance of the appropriate WagoModule subclass.
 
         Raises:
-            NotImplementedError: If no subclass is found.
+            NotImplementedError: If no matching subclass is found for the module_identifier.
 
         """
 
@@ -100,22 +99,21 @@ class WagoModule:
         auto_create_channels: bool = True,
         update_interval: int | None = None,
     ) -> None:
-        """Initialize the WagoModule.
+        """Initialize a WagoModule instance.
 
-        This will set the spec, description, modbus_connection, modbus_channels and channels.
-        If module_identifier or address is set, it will also set the module_identifier and modbus_address.
+        Sets up the module specification, description, Modbus connection, Modbus channels, and logical channels. If a module_identifier or address is provided, it sets those as well. Optionally creates logical channels during initialization.
 
         Args:
-            index: The index position of the module on the bus.
-            modbus_connection: The modbus connection of the module.
-            modbus_address: The modbus address of the module.
-            module_identifier: The identifier of the module.
-            config: The configuration settings for the module.
-            auto_create_channels: Whether to automatically create channels during initialization.
-            update_interval: The update interval of the module.
+            index (int): The index position of the module on the bus.
+            modbus_connection (ModbusConnection): The Modbus connection instance.
+            modbus_address (Optional[AddressDict]): The Modbus address mapping for the module.
+            module_identifier (Optional[ModuleIdentifier]): The identifier for the module type.
+            config (Optional[ModuleConfig]): Configuration settings for the module.
+            auto_create_channels (bool): Whether to automatically create channels during initialization.
+            update_interval (Optional[int]): The update interval in milliseconds.
 
         Raises:
-            WagoModuleError: If spec is not set in subclass.
+            WagoModuleError: If spec is not set in subclass for non-digital modules.
             NotImplementedError: If module_identifier is not set and no address is provided.
             ValueError: If module_identifier is set and no address is provided.
 
@@ -167,8 +165,9 @@ class WagoModule:
     def module_identifier(self) -> ModuleIdentifier:
         """Get the identifier of the module.
 
-        The identifier of the module, usually a 3 digit number for most modules or DI and DO for digital modules.
-        Identifier must match one of the aliases in one of the subclasses of WagoModule.
+        Returns:
+            ModuleIdentifier: The identifier of the module, usually a 3-digit number or DI/DO for digital modules.
+
         """
         return self._module_identifier
 
@@ -176,8 +175,14 @@ class WagoModule:
     def module_identifier(self, value: ModuleIdentifier) -> None:
         """Set the identifier of the module.
 
-        This will also set the spec and description of the module for digital modules.
-        Will raise an error for non-digital modules if spec is not set in subclass.
+        Also sets the spec and description for digital modules. Raises an error for non-digital modules if spec is not set in subclass.
+
+        Args:
+            value (ModuleIdentifier): The identifier to set.
+
+        Raises:
+            WagoModuleError: If spec is not set in subclass for non-digital modules.
+
         """
         self._module_identifier = value
         if self.module_identifier.is_digital():
@@ -196,18 +201,21 @@ class WagoModule:
 
     @property
     def modbus_address(self) -> AddressDict | None:
-        """Get the modbus address of the module.
+        """Get the Modbus address mapping for the module.
 
-        The modbus address of the module.
-        AddressDict is a dictionary the addresses of each type of modbus channel of the module.
+        Returns:
+            Optional[AddressDict]: The Modbus address mapping, or None if not set.
+
         """
         return self._modbus_address
 
     @modbus_address.setter
     def modbus_address(self, value: AddressDict) -> None:
-        """Set the modbus address of the module.
+        """Set the Modbus address mapping for the module and (re)create Modbus channels.
 
-        This will also (re)create the modbus channels.
+        Args:
+            value (AddressDict): The Modbus address mapping to set.
+
         """
         self._modbus_address = value
         self._reset_modbus_channel_configuration()
@@ -217,19 +225,34 @@ class WagoModule:
 
     @property
     def modbus_channels(self) -> dict[ModbusChannelType, list[ModbusChannel]]:
-        """Get the modbus channels of the module."""
+        """Get the Modbus channels of the module.
+
+        Returns:
+            dict[ModbusChannelType, list[ModbusChannel]]: The Modbus channels mapping.
+
+        """
         return self._modbus_channels
 
     @modbus_channels.setter
     def modbus_channels(
         self, value: dict[ModbusChannelType, list[ModbusChannel]]
     ) -> None:
-        """Set the modbus channels of the module."""
+        """Set the Modbus channels mapping for the module.
+
+        Args:
+            value (dict[ModbusChannelType, list[ModbusChannel]]): The Modbus channels mapping to set.
+
+        """
         self._modbus_channels = value
 
     @property
     def config(self) -> ModuleConfig:
-        """Get the configuration of the module."""
+        """Get the configuration of the module.
+
+        Returns:
+            ModuleConfig: The configuration object for the module.
+
+        """
         if not hasattr(self, "_config") or self._config is None:
             self._config = ModuleConfig(
                 index=self.index,
@@ -252,9 +275,14 @@ class WagoModule:
 
     @config.setter
     def config(self, config: ModuleConfig | None) -> None:
-        """Set the configuration of the module.
+        """Set the configuration for the module, updating display name, index, and channel configuration.
 
-        This will also set the display name, index and config.
+        Args:
+            config (Optional[ModuleConfig]): The configuration to set. If None, uses the current config.
+
+        Raises:
+            WagoModuleError: If the config type does not match the module spec.
+
         """
         if config is not None:
             if config.type not in list(self.aliases):
@@ -271,25 +299,50 @@ class WagoModule:
 
     @property
     def name(self) -> str:
-        """Get the display name of the module."""
+        """Get the display name of the module.
+
+        Returns:
+            str: The display name.
+
+        """
         if not hasattr(self, "_display_name") or self._display_name is None:
             return self.spec.module_type
         return self._display_name
 
     @name.setter
     def name(self, value: str) -> None:
-        """Set the display name of the module."""
+        """Set the display name of the module.
+
+        Args:
+            value (str): The display name to set.
+
+        """
         self._display_name = value
 
     @abstractmethod
     def create_channels(self) -> None:
-        """Create the logical channels of the module. Must be implemented in the subclass."""
+        """Create the logical channels of the module.
+
+        This method must be implemented in subclasses to define the logical channels for the module.
+
+        Raises:
+            NotImplementedError: If not implemented in subclass.
+
+        """
         raise NotImplementedError(
             f"create_channels method not implemented for {self.__class__.__name__}"
         )
 
     def append_channel(self, channel: WagoChannel) -> None:
-        """Append a channel to the module."""
+        """Append a channel to the module, updating its index and configuration.
+
+        Args:
+            channel (WagoChannel): The channel instance to append.
+
+        Raises:
+            ValueError: If the channel type does not match the configuration.
+
+        """
         # Channel index is the index of the current array position
         channel.channel_index = len(self.channels or [])
         channel.module_id = self.config.id
@@ -324,7 +377,7 @@ class WagoModule:
         self.channels.append(channel.get_instance())
 
     def _reset_modbus_channel_configuration(self) -> None:
-        """Reset the channel configuration."""
+        """Reset the Modbus channel configuration, clearing all channel lists."""
         for channel_type in self.modbus_channels:
             self.modbus_channels[channel_type] = []
 
@@ -337,9 +390,17 @@ class WagoModule:
     def get_next_address(
         self, channel_type: ModbusChannelType | None = None
     ) -> AddressDict | int:
-        """Get the next address for the given channel type.
+        """Get the next Modbus address for the given channel type, or for all types if not specified.
 
-        If channel_type is not provided, it will return the next address for all channel types.
+        Args:
+            channel_type (Optional[ModbusChannelType]): The channel type to get the next address for. If None, returns for all types.
+
+        Returns:
+            Union[AddressDict, int]: The next address(es) for the specified channel type(s).
+
+        Raises:
+            WagoModuleError: If the module spec is not set.
+
         """
         if self.spec.modbus_channels is None:
             raise WagoModuleError(
@@ -360,19 +421,39 @@ class WagoModule:
         return self.spec.modbus_channels.get(channel_type, 0)
 
     def config_dump(self) -> str:
-        """Get a string representation of the module configuration."""
+        """Get a string representation of the module configuration.
+
+        Returns:
+            str: The configuration string.
+
+        """
         return f"{self.description} ({self.spec})"
 
     def __iter__(self) -> Iterator[Self]:
-        """Get an iterator with only the module itself."""
+        """Return an iterator containing only this module instance.
+
+        Returns:
+            Iterator[Self]: An iterator with this module as the only element.
+
+        """
         return iter([self])
 
     def __str__(self) -> str:
-        """Get a string representation of the module."""
+        """Return a string representation of the module.
+
+        Returns:
+            str: The module description.
+
+        """
         return self.description
 
     def __repr__(self) -> str:
-        """Get a string representation of the module."""
+        """Return a detailed string representation of the module instance.
+
+        Returns:
+            str: The detailed representation string.
+
+        """
         if self.spec is None:
             module_type = "Unknown"
         else:

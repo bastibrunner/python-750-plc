@@ -9,7 +9,10 @@ from .channels import Int16In, Int16Out
 
 
 class Wg750AnalogOut2Ch(WagoModule):
-    """1-Kanal Analogausgangsmodul."""
+    """1-Kanal Analogausgangsmodul (1-channel analog output module).
+
+    This class represents a Wago 750 analog output module with 2 output channels. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "1-Kanal Analogausgangsmodul"
     aliases: ClassVar[list[str]] = [
@@ -28,13 +31,19 @@ class Wg750AnalogOut2Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16Out channels for each output channel."""
+        """Create a list of Int16Out channels for each output channel.
+
+        This method initializes and appends an Int16Out channel for each holding register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["holding"]):
             self.append_channel(Int16Out(self.modbus_channels["holding"][i]))
 
 
 class Wg750AnalogOut4Ch(WagoModule):
-    """4-Kanal Analogausgangsmodul."""
+    """4-Kanal Analogausgangsmodul (4-channel analog output module).
+
+    This class represents a Wago 750 analog output module with 4 output channels. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "4-Kanal Analogausgangsmodul"
     aliases: ClassVar[list[str]] = ["553", "555", "557", "559"]
@@ -44,7 +53,10 @@ class Wg750AnalogOut4Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16Out channels for each output channel."""
+        """Create a list of Int16Out channels for each output channel.
+
+        This method initializes and appends an Int16Out channel for each holding register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["holding"]):
             self.append_channel(Int16Out(self.modbus_channels["holding"][i]))
 
@@ -53,7 +65,10 @@ class Wg750AnalogOut4Ch(WagoModule):
 
 
 class Wg750AnalogIn1Ch(WagoModule):
-    """1-Kanal Analogeingangsmodul."""
+    """1-Kanal Analogeingangsmodul (1-channel analog input module).
+
+    This class represents a Wago 750 analog input module with 1 input channel. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "1-Kanal Analogeingangsmodul"
     aliases: ClassVar[list[str]] = ["491"]
@@ -63,13 +78,19 @@ class Wg750AnalogIn1Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16In channels for each input channel."""
+        """Create a list of Int16In channels for each input channel.
+
+        This method initializes and appends an Int16In channel for each input register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["input"]):
             self.append_channel(Int16In(self.modbus_channels["input"][i]))
 
 
 class Wg750AnalogIn2Ch(WagoModule):
-    """2-Kanal Analogeingangsmodul."""
+    """2-Kanal Analogeingangsmodul (2-channel analog input module).
+
+    This class represents a Wago 750 analog input module with 2 input channels. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "2-Kanal Analogeingangsmodul"
     aliases: ClassVar[list[str]] = [
@@ -101,13 +122,19 @@ class Wg750AnalogIn2Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16In channels for each input channel."""
+        """Create a list of Int16In channels for each input channel.
+
+        This method initializes and appends an Int16In channel for each input register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["input"]):
             self.append_channel(Int16In(self.modbus_channels["input"][i]))
 
 
 class Wg750AnalogIn4Ch(WagoModule):
-    """4-Kanal Analogeingangsmodul."""
+    """4-Kanal Analogeingangsmodul (4-channel analog input module).
+
+    This class represents a Wago 750 analog input module with 4 input channels. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "4-Kanal Analogeingangsmodul"
     aliases: ClassVar[list[str]] = ["450", "453", "455", "457", "459", "460", "468"]
@@ -117,13 +144,19 @@ class Wg750AnalogIn4Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16In channels for each input channel."""
+        """Create a list of Int16In channels for each input channel.
+
+        This method initializes and appends an Int16In channel for each input register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["input"]):
             self.append_channel(Int16In(self.modbus_channels["input"][i]))
 
 
 class Wg750AnalogIn8Ch(WagoModule):
-    """8-Kanal Analogeingangsmodul."""
+    """8-Kanal Analogeingangsmodul (8-channel analog input module).
+
+    This class represents a Wago 750 analog input module with 8 input channels. It provides the configuration and channel creation logic for the module.
+    """
 
     description: str = "8-Kanal Analogeingangsmodul"
     aliases: ClassVar[list[str]] = ["451"]
@@ -133,6 +166,9 @@ class Wg750AnalogIn8Ch(WagoModule):
     )
 
     def create_channels(self) -> None:
-        """Create a list of Int16In channels for each input channel."""
+        """Create a list of Int16In channels for each input channel.
+
+        This method initializes and appends an Int16In channel for each input register defined in the module specification.
+        """
         for i in range(self.spec.modbus_channels["input"]):
             self.append_channel(Int16In(self.modbus_channels["input"][i]))

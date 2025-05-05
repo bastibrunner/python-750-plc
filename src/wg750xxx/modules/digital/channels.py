@@ -12,7 +12,10 @@ from wg750xxx.modules.exceptions import WagoModuleError
 
 
 class DigitalIn(WagoChannel):
-    """Digital Input."""
+    """Digital Input Channel for Wago 750 modules.
+
+    This channel reads boolean values from a Modbus discrete input register.
+    """
 
     platform: str = "binary_sensor"
     device_class: str = "binary_sensor"
@@ -28,7 +31,7 @@ class DigitalIn(WagoChannel):
             **kwargs: The keyword arguments to pass to the superclass.
 
         Raises:
-            ValueError: If the modbus_channel is not a Discrete.
+            TypeError: If the modbus_channel is not a Discrete.
 
         """
         super().__init__("Digital In", *args, **kwargs)
@@ -36,13 +39,26 @@ class DigitalIn(WagoChannel):
             raise TypeError("modbus_channel must be a Discrete")
 
     def get_instance(self) -> "Self | EventButton":
-        """Get an instance of the channel."""
+        """Get an instance of the channel, returning an EventButton if the device_class is 'event_button'.
+
+        Returns:
+            DigitalIn | EventButton: The appropriate channel instance.
+
+        """
         if self.config.device_class == "event_button":
             return EventButton(self.modbus_channel, self.config)
         return self
 
     def read(self) -> str | bool | None:
-        """Read the state of the digital input channel."""
+        """Read the state of the digital input channel.
+
+        Returns:
+            str | bool | None: The current value, or None if the Modbus channel is not set.
+
+        Raises:
+            WagoModuleError: If the Modbus channel is not set or the value is not a bool.
+
+        """
         if self.modbus_channel is None:
             raise WagoModuleError(f"Modbus channel not set for {self.name}")
         r = self.modbus_channel.read()
@@ -51,17 +67,23 @@ class DigitalIn(WagoChannel):
         return r
 
     def write(self, value: Any) -> None:
-        """Write a value to the digital input channel.
+        """Attempt to write a value to the digital input channel (not supported).
+
+        Args:
+            value (Any): The value to write (ignored).
 
         Raises:
-            WagoModuleError: If the channel is an input channel.
+            WagoModuleError: Always, as writing to input channels is not allowed.
 
         """
         raise WagoModuleError("Can not write to input channel")
 
 
 class DigitalOut(WagoChannel):
-    """Digital Output."""
+    """Digital Output Channel for Wago 750 modules.
+
+    This channel writes boolean values to a Modbus coil register.
+    """
 
     platform: str = "switch"
     device_class: str = "switch"
@@ -77,7 +99,7 @@ class DigitalOut(WagoChannel):
             **kwargs: The keyword arguments to pass to the superclass.
 
         Raises:
-            ValueError: If the modbus_channel is not a Coil.
+            TypeError: If the modbus_channel is not a Coil.
 
         """
         super().__init__("Digital Out", *args, **kwargs)
@@ -85,20 +107,39 @@ class DigitalOut(WagoChannel):
             raise TypeError("modbus_channel must be a Coil")
 
     def write(self, value: Any) -> None:
-        """Write a value to the digital output channel."""
+        """Write a value to the digital output channel.
+
+        Args:
+            value (Any): The value to write to the Modbus channel.
+
+        Raises:
+            WagoModuleError: If the Modbus channel is not set.
+
+        """
         if self.modbus_channel is None:
             raise WagoModuleError(f"Modbus channel not set for {self.name}")
         self.modbus_channel.write(value)
 
     def read(self) -> bool:
-        """Read the state of the digital output channel."""
+        """Read the state of the digital output channel.
+
+        Returns:
+            bool: The current value.
+
+        Raises:
+            WagoModuleError: If the Modbus channel is not set.
+
+        """
         if self.modbus_channel is None:
             raise WagoModuleError(f"Modbus channel not set for {self.name}")
         return bool(self.modbus_channel.read())
 
 
 class DigitalEvent(Enum):
-    """Digital events."""
+    """Enumeration of digital events for event button channels.
+
+    Events include double tap, long press, pressed, hold start, and hold end.
+    """
 
     DOUBLE_TAP = "double_tap"
     LONG_PRESS = "long_press"  # Changed from start/end to single event
@@ -108,12 +149,9 @@ class DigitalEvent(Enum):
 
 
 class EventButton(DigitalIn):
-    """Button that detects different press patterns.
+    """Event Button Channel for Wago 750 modules.
 
-    This channel doesn't expose the raw binary state directly. Instead,
-    it detects patterns like short press, long press, double tap, etc.,
-    and exposes these as events.
-
+    This channel detects button press patterns (short press, long press, double tap, etc.) and exposes them as events instead of raw binary state.
     All buttons are monitored by a single shared async task for efficiency.
     """
 
@@ -136,7 +174,14 @@ class EventButton(DigitalIn):
     def __init__(
         self, *args: Any, from_channel: DigitalIn | None = None, **kwargs: Any
     ) -> None:
-        """Initialize the event button channel."""
+        """Initialize the event button channel.
+
+        Args:
+            *args: Arguments to pass to the superclass.
+            from_channel (DigitalIn | None): Optionally create from an existing DigitalIn channel.
+            **kwargs: Keyword arguments to pass to the superclass.
+
+        """
         if from_channel is None:
             super().__init__(*args, **kwargs)
         else:
@@ -165,13 +210,10 @@ class EventButton(DigitalIn):
             )
 
     def _handle_raw_state_change(self, value: bool) -> None:
-        """Handle raw state changes from the modbus channel.
-
-        This method implements the debounce logic and marks the button
-        for state checking in the shared monitor.
+        """Handle raw state changes from the modbus channel, including debounce logic and event detection.
 
         Args:
-            value: The new binary state value
+            value (bool): The new binary state value.
 
         """
         current_time = time.time()

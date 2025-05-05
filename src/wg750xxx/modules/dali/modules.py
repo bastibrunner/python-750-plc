@@ -1,4 +1,7 @@
-"""Dali module."""
+"""Dali module.
+
+This module defines the Wg750DaliMaster and AsyncWg750DaliMaster classes for DALI master module integration, including synchronous and asynchronous operations, channel management, and callback handling.
+"""
 
 from collections.abc import Callable
 from logging import getLogger
@@ -23,7 +26,21 @@ _LOGGER = getLogger(__name__)
 
 
 class Wg750DaliMaster(WagoModule):
-    """750-641 1-Kanal DALI Master."""
+    """Represents the Wago 750-641 1-Kanal DALI Master module.
+
+    This class provides methods for initializing the DALI master, creating DALI channels, handling value change notifications, and managing callbacks.
+
+    Attributes:
+        description (str): Description of the module.
+        aliases (ClassVar[list[str]]): List of module aliases.
+        display_name (ClassVar[str]): Display name for the module.
+        spec (ModuleSpec): Module specification.
+        dali_communication_register (DaliCommunicationRegister): Communication register for DALI bus access.
+        setup (ModuleSetup): Setup interface for the module.
+        status (ModuleStatus): Status interface for the module.
+        commands (ModuleCommands): Command interface for the module.
+
+    """
 
     description: str = "750-641 1-Kanal DALI Master"
     aliases: ClassVar[list[str]] = ["641"]
@@ -34,13 +51,15 @@ class Wg750DaliMaster(WagoModule):
     )
     _initialized: bool = False
 
-    # @overrides(MySuperInterface)
     def __init__(self, *args, **kwargs) -> None:
-        """Initialize the DALI master.
+        """Initialize the DALI master module.
 
         Args:
-            *args: The arguments to pass to the superclass.
-            **kwargs: The keyword arguments to pass to the superclass.
+            *args: Arguments to pass to the superclass.
+            **kwargs: Keyword arguments to pass to the superclass.
+
+        Raises:
+            WagoModuleError: If the Modbus address is not set.
 
         """
         super().__init__(*args, **kwargs)
@@ -64,19 +83,35 @@ class Wg750DaliMaster(WagoModule):
         self.commands: ModuleCommands = ModuleCommands(self.dali_communication_register)
 
     def __getitem__(self, key: int | slice) -> DaliChannel | None:
-        """Get a DALI channel by index."""
+        """Get a DALI channel by index or slice.
+
+        Args:
+            key (int | slice): The index or slice of the channel(s).
+
+        Returns:
+            DaliChannel | None: The requested DALI channel or None if not found.
+
+        """
         if self.channels is None:
             return None
         return cast(DaliChannel, self.channels[key])
 
     def __len__(self) -> int:
-        """Get the number of DALI channels."""
+        """Get the number of DALI channels managed by this module.
+
+        Returns:
+            int: The number of DALI channels.
+
+        """
         if self.channels is None:
             return 0
         return len(self.channels)
 
     def create_channels(self) -> None:
-        """Create the channels of the DALI master."""
+        """Create and append DALI channels based on detected short addresses.
+
+        This method queries the DALI bus for present short addresses and creates a DaliChannel for each detected address.
+        """
         if not self._initialized:
             return
         module_setup = ModuleSetup(self.dali_communication_register)
@@ -97,14 +132,24 @@ class Wg750DaliMaster(WagoModule):
 
     @property
     def on_change_callback(self) -> Callable[[Any, Any | None], None] | None:
-        """Get the callback function that gets called when the channel value changes."""
+        """Get the callback function that is called when a channel value changes.
+
+        Returns:
+            Callable[[Any, Any | None], None] | None: The registered callback function or None.
+
+        """
         return self._on_change_callback
 
     @on_change_callback.setter
     def on_change_callback(
         self, callback: Callable[[Any, Any | None], None] | None
     ) -> None:
-        """Set the callback function that gets called when the channel value changes."""
+        """Set the callback function that is called when a channel value changes.
+
+        Args:
+            callback (Callable[[Any, Any | None], None] | None): The callback function to register, or None to unregister.
+
+        """
         self._on_change_callback = callback
 
         # If we have a modbus channel and a valid callback, register with ModbusConnection
@@ -119,7 +164,16 @@ class Wg750DaliMaster(WagoModule):
                     self.modbus_connection.unregister_channel_callback(channel, self)
 
     def notify_value_change(self, new_value: Any) -> None:
-        """Notify the channel that its value has changed."""
+        """Notify the module that a channel value has changed.
+
+        Args:
+            new_value (Any): The new value to notify about.
+
+        Raises:
+            DaliError: If the DALI master requests an unexpected read.
+            ValueError: If the callback function signature is invalid.
+
+        """
         self.dali_communication_register.read_status_byte()
         self.dali_communication_register.read_control_byte()
 
@@ -149,7 +203,18 @@ class Wg750DaliMaster(WagoModule):
 
 
 class AsyncWg750DaliMaster(WagoModule):
-    """Async version of Wg750DaliMaster using AsyncDaliCommunicationRegister."""
+    """Asynchronous version of Wg750DaliMaster using AsyncDaliCommunicationRegister.
+
+    This class provides coroutine methods for creating channels and handling value change notifications asynchronously.
+
+    Attributes:
+        description (str): Description of the module.
+        aliases (ClassVar[list[str]]): List of module aliases.
+        display_name (ClassVar[str]): Display name for the module.
+        spec (ModuleSpec): Module specification.
+        dali_communication_register (AsyncDaliCommunicationRegister): Async communication register for DALI bus access.
+
+    """
 
     description: str = "750-641 1-Kanal DALI Master"
     aliases: ClassVar[list[str]] = ["641"]
@@ -161,7 +226,17 @@ class AsyncWg750DaliMaster(WagoModule):
     _initialized: bool = False
 
     def __init__(self, *args, modbus_connection: AsyncModbusConnection, **kwargs) -> None:
-        """Initialize the AsyncWg750DaliMaster with the given Modbus connection and arguments."""
+        """Initialize the AsyncWg750DaliMaster with the given Modbus connection and arguments.
+
+        Args:
+            *args: Arguments to pass to the superclass.
+            modbus_connection (AsyncModbusConnection): The asynchronous Modbus connection.
+            **kwargs: Additional keyword arguments.
+
+        Raises:
+            WagoModuleError: If the Modbus address is not set.
+
+        """
         super().__init__(*args, modbus_connection=modbus_connection, **kwargs)
         if self.modbus_address is None:
             raise WagoModuleError("Modbus address not set")
@@ -172,7 +247,7 @@ class AsyncWg750DaliMaster(WagoModule):
         # Note: async users must call async create_channels, setup, status, commands, etc.
 
     async def create_channels(self) -> None:
-        """Asynchronously create the channels of the async DALI master."""
+        """Asynchronously create and append DALI channels for a fixed address range."""
         if not self._initialized:
             return
         # module_setup = self.setup  # Assume async setup is provided or implement async version
@@ -191,7 +266,16 @@ class AsyncWg750DaliMaster(WagoModule):
         self.all: AsyncDaliChannel = AsyncDaliChannel(0x3F, self.dali_communication_register)
 
     async def notify_value_change(self, new_value: Any) -> None:
-        """Asynchronously notify the channel that its value has changed."""
+        """Asynchronously notify the module that a channel value has changed.
+
+        Args:
+            new_value (Any): The new value to notify about.
+
+        Raises:
+            DaliError: If the DALI master requests an unexpected read.
+            ValueError: If the callback function signature is invalid.
+
+        """
         await self.dali_communication_register.read_status_byte()
         await self.dali_communication_register.read_control_byte()
         if await self.dali_communication_register.read_request():

@@ -27,18 +27,32 @@ WagoChannelType = Literal[
 
 
 class WagoChannel:
-    """Class representing the processed data of a single Channel of a Wago Module.
+    """Represents the processed data and logic for a single channel of a Wago Module.
+
+    This class is intended to be subclassed for specific channel types. It manages configuration, Modbus channel association, callbacks, and value change notification.
 
     Args:
-        module: The module the channel belongs to.
-        modbus_address: The address of the first channel on the Modbus bus. Should be set on Instance creation.
-        channel_type: The type of channel. Just a string to identify the channel type. Should be set on inheriting class.
-        channel_count: The number of modbus channels the channel type uses. Should be set on inheriting class.
+        channel_type (Literal[WagoChannelType]): The type of the channel.
+        modbus_channel (Optional[ModbusChannel]): The Modbus channel instance.
+        config (Optional[ChannelConfig]): The configuration for the channel.
+        channel_index (Optional[int]): The index of the channel within the module.
+        on_change_callback (Optional[Callable]): Callback for value changes.
+        update_interval (Optional[int]): Minimum interval (ms) between value change notifications.
+        module_id (Optional[str]): The ID of the parent module.
 
-    Properties:
-        module: The module the channel belongs to.
-        channel_type: The type of channel. Just a string to identify the channel type.
-        modbus_channel: The address offset of the channel relative to the module address.
+    Attributes:
+        platform (str): The platform type (default: 'sensor').
+        device_class (str): The device class (default: 'temperature').
+        unit_of_measurement (str): The unit of measurement (default: '°C').
+        icon (str): The icon for the channel (default: 'mdi:thermometer').
+        value_template (str): Template for value formatting.
+        channel_type (Literal[WagoChannelType]): The type of the channel.
+        modbus_channel (Optional[ModbusChannel]): The Modbus channel instance.
+        update_interval (Optional[int]): Minimum interval (ms) between value change notifications.
+        module_id (Optional[str]): The ID of the parent module.
+        channel_index (Optional[int]): The index of the channel within the module.
+        _config (ChannelConfig): The configuration object for the channel.
+        _on_change_callback (Optional[Callable]): Callback for value changes.
 
     """
 
@@ -58,7 +72,18 @@ class WagoChannel:
         update_interval: int | None = None,
         module_id: str | None = None,
     ) -> None:
-        """Initialize the channel."""
+        """Initialize a WagoChannel instance.
+
+        Args:
+            channel_type (Literal[WagoChannelType]): The type of the channel.
+            modbus_channel (Optional[ModbusChannel]): The Modbus channel instance.
+            config (Optional[ChannelConfig]): The configuration for the channel.
+            channel_index (Optional[int]): The index of the channel within the module.
+            on_change_callback (Optional[Callable]): Callback for value changes.
+            update_interval (Optional[int]): Minimum interval (ms) between value change notifications.
+            module_id (Optional[str]): The ID of the parent module.
+
+        """
         self.channel_type: Literal[WagoChannelType] = channel_type
         self.modbus_channel: ModbusChannel | None = modbus_channel
         self.update_interval: int | None = update_interval or DEFAULT_SCAN_INTERVAL
@@ -83,44 +108,90 @@ class WagoChannel:
         ) = on_change_callback
 
     def auto_generated_name(self) -> str:
-        """Generate a name for the channel."""
+        """Generate a default name for the channel based on its type and index.
+
+        Returns:
+            str: The generated name.
+
+        """
         index_value = self.channel_index if self.channel_index is not None else ""
         return f"{self.channel_type} {index_value}".rstrip()
 
     @property
     def name(self) -> str:
-        """Get the name of the channel."""
+        """Get the name of the channel.
+
+        Returns:
+            str: The channel name, either from config or auto-generated.
+
+        """
         return self._config.name or self.auto_generated_name()
 
     @name.setter
     def name(self, value: str) -> None:
-        """Set the name of the channel."""
+        """Set the name of the channel.
+
+        Args:
+            value (str): The name to set.
+
+        """
         self._config.name = value
 
     def read(self) -> Any | None:
-        """Read the channel value."""
+        """Read the value from the channel.
+
+        Returns:
+            Any | None: The value read from the channel, or None if not implemented.
+
+        Raises:
+            NotImplementedError: If not implemented in subclass.
+
+        """
         raise NotImplementedError(
             f"read method not implemented for {self.__class__.__name__}"
         )
 
     def write(self, value: Any) -> None:
-        """Write the channel value."""
+        """Write a value to the channel.
+
+        Args:
+            value (Any): The value to write.
+
+        Raises:
+            NotImplementedError: If not implemented in subclass.
+
+        """
         raise NotImplementedError(
             f"write method not implemented for {self.__class__.__name__}"
         )
 
     def get_instance(self) -> Self:
-        """Get an instance of the channel."""
+        """Get an instance of the channel (returns self).
+
+        Returns:
+            Self: The channel instance.
+
+        """
         return self
 
     def __str__(self) -> str:
-        """Get a string representation of the channel."""
+        """Return a string representation of the channel.
+
+        Returns:
+            str: The string representation.
+
+        """
         if self.modbus_channel is None:
             return f"{self.channel_type} (no modbus address)"
         return f"{self.channel_type} {self.modbus_channel.address}"
 
     def __repr__(self) -> str:
-        """Get a representation of the channel."""
+        """Return a detailed string representation of the channel instance.
+
+        Returns:
+            str: The detailed representation string.
+
+        """
         if self.modbus_channel is None:
             return f"{self.channel_type} (no modbus address)"
         return (
@@ -128,7 +199,15 @@ class WagoChannel:
         )
 
     def __eq__(self, other: object) -> bool:
-        """Check if the channel is equal to another channel."""
+        """Check if this channel is equal to another channel.
+
+        Args:
+            other (object): The object to compare.
+
+        Returns:
+            bool: True if equal, False otherwise.
+
+        """
         if not isinstance(other, WagoChannel):
             return False
         return (
@@ -140,7 +219,12 @@ class WagoChannel:
 
     @property
     def config(self) -> ChannelConfig:
-        """Returns a ChannelConfig object."""
+        """Get the configuration object for the channel.
+
+        Returns:
+            ChannelConfig: The configuration object.
+
+        """
         self._config.type = self.channel_type
         self._config.index = self.channel_index
         if not self._config.name:
@@ -151,7 +235,15 @@ class WagoChannel:
 
     @config.setter
     def config(self, config: ChannelConfig) -> None:
-        """Setter for the config."""
+        """Set the configuration for the channel.
+
+        Args:
+            config (ChannelConfig): The configuration to set.
+
+        Raises:
+            ValueError: If the config type does not match the channel type.
+
+        """
         if config.type != self.channel_type:
             raise ValueError(
                 f"Channel type {config.type} does not match {self.channel_type}"
@@ -165,7 +257,12 @@ class WagoChannel:
     def on_change_callback(
         self,
     ) -> Callable | Callable[[Any], None] | Callable[[Any, Any | None], None] | None:
-        """Get the callback function that gets called when the channel value changes."""
+        """Get the callback function that is called when the channel value changes.
+
+        Returns:
+            Optional[Callable]: The callback function, or None if not set.
+
+        """
         return self._on_change_callback
 
     @on_change_callback.setter
@@ -176,7 +273,12 @@ class WagoChannel:
         | Callable[[Any, Any | None], None]
         | None,
     ) -> None:
-        """Set the callback function that gets called when the channel value changes."""
+        """Set the callback function that is called when the channel value changes.
+
+        Args:
+            callback (Optional[Callable]): The callback function to set.
+
+        """
         self._on_change_callback = callback
 
         # If we have a modbus channel and a valid callback, register with ModbusConnection
@@ -197,7 +299,15 @@ class WagoChannel:
                 )
 
     def notify_value_change(self, new_value: Any) -> None:
-        """Notify the channel that its value has changed."""
+        """Notify the channel that its value has changed and invoke the callback if appropriate.
+
+        Args:
+            new_value (Any): The new value of the channel.
+
+        Raises:
+            ValueError: If the callback function signature is invalid.
+
+        """
         if (
             self.update_interval is None
             or self._on_change_callback is None
