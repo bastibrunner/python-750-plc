@@ -162,7 +162,7 @@ class AsyncDaliChannel(DaliChannel):
 
         """
         self.dali_address = dali_address
-        self.dali_communication_register = dali_communication_register
+        self.dali_communication_register: AsyncDaliCommunicationRegister = dali_communication_register  # type: ignore[assignment]
         self.channel_type = "Dali"
         self.update_interval = update_interval or DEFAULT_SCAN_INTERVAL
         self._config = ChannelConfig(

@@ -723,10 +723,11 @@ class AsyncPLCHub:
         if self.connection is None:
             raise ValueError("Connection is not initialized")
         dali_module = AsyncWg750DaliMaster(
+            index=0,  # or another appropriate index value
             modbus_connection=self.connection,
             modbus_address=AddressDict(self._next_address),
         )
-        await dali_module.create_channels()
+        await dali_module.async_create_channels()
         self.modules.append(dali_module)
         # Update _next_address if needed
 

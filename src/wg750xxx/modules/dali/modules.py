@@ -225,33 +225,39 @@ class AsyncWg750DaliMaster(WagoModule):
     )
     _initialized: bool = False
 
-    def __init__(self, *args, modbus_connection: AsyncModbusConnection, **kwargs) -> None:
+    def __init__(self, index: int, modbus_connection: AsyncModbusConnection, modbus_address=None, module_identifier=None, config=None, auto_create_channels=True, update_interval=None, **kwargs) -> None:
         """Initialize the AsyncWg750DaliMaster with the given Modbus connection and arguments.
 
         Args:
-            *args: Arguments to pass to the superclass.
+            index (int): The index of the module.
             modbus_connection (AsyncModbusConnection): The asynchronous Modbus connection.
+            modbus_address (Optional[int]): The Modbus address of the module.
+            module_identifier (Optional[str]): The identifier of the module.
+            config (Optional[dict]): The configuration of the module.
+            auto_create_channels (bool): Whether to automatically create channels.
+            update_interval (Optional[float]): The update interval of the module.
             **kwargs: Additional keyword arguments.
 
         Raises:
             WagoModuleError: If the Modbus address is not set.
 
         """
-        super().__init__(*args, modbus_connection=modbus_connection, **kwargs)
+        from typing import cast
+
+        from wg750xxx.modbus.state import ModbusConnection
+        super().__init__(index, cast(ModbusConnection, modbus_connection), modbus_address=modbus_address, module_identifier=module_identifier, config=config, auto_create_channels=auto_create_channels, update_interval=update_interval, **kwargs)
         if self.modbus_address is None:
             raise WagoModuleError("Modbus address not set")
         self.dali_communication_register: AsyncDaliCommunicationRegister = (
-            AsyncDaliCommunicationRegister(self.modbus_connection, self.modbus_address)
+            AsyncDaliCommunicationRegister(modbus_connection, self.modbus_address)
         )
         self._initialized = True
         # Note: async users must call async create_channels, setup, status, commands, etc.
 
-    async def create_channels(self) -> None:
+    async def async_create_channels(self) -> None:
         """Asynchronously create and append DALI channels for a fixed address range."""
         if not self._initialized:
             return
-        # module_setup = self.setup  # Assume async setup is provided or implement async version
-        # For now, just create channels for a fixed range as in the sync version
         for dali_address in range(0x40, 0x50):
             self.append_channel(
                 AsyncDaliChannel(
@@ -297,3 +303,7 @@ class AsyncWg750DaliMaster(WagoModule):
             raise ValueError(
                 f"Callback function has {code.co_argcount} arguments, expected 1 or 2"
             )
+
+    def create_channels(self) -> None:
+        """Raise NotImplementedError for synchronous create_channels in async master."""
+        raise NotImplementedError("Use async_create_channels() for AsyncWg750DaliMaster.")
