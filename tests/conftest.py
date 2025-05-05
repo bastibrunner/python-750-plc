@@ -44,7 +44,7 @@ def modules() -> dict[int, int]:
 
 
 @pytest.fixture(scope="module")
-def modbus_mock() -> Generator[MockModbusTcpClient, None, None]:
+def modbus_mock() -> Generator[MockModbusTcpClient]:
     """Set up the standard modbus mock client for general testing.
 
     Returns:
@@ -73,7 +73,7 @@ def modbus_mock_with_modules(
 
 
 @pytest.fixture(scope="module")
-def dali_modbus_mock() -> Generator[MockModbusTcpClientForDaliModule, None, None]:
+def dali_modbus_mock() -> Generator[MockModbusTcpClientForDaliModule]:
     """Create a mock for the ModbusTcpClient specifically for DALI modules.
 
     Returns:

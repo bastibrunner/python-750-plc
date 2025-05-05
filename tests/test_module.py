@@ -15,7 +15,7 @@ from wg750xxx.wg750xxx import PLCHub
 
 
 @pytest.fixture(scope="module")
-def hub() -> Generator[PLCHub, None, None]:
+def hub() -> Generator[PLCHub]:
     """Create a Hub instance for testing."""
     enable_socket()
     socket_allow_hosts(["10.22.22.16", "localhost", "::1"], allow_unix_socket=True)

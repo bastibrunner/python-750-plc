@@ -7,7 +7,7 @@ from collections.abc import Callable
 from logging import getLogger
 from typing import Any, ClassVar, cast
 
-from wg750xxx.modbus.state import AsyncModbusConnection
+from wg750xxx.modbus.state import AsyncModbusConnection, ModbusConnection
 from wg750xxx.modules.exceptions import WagoModuleError
 from wg750xxx.modules.module import WagoModule
 from wg750xxx.modules.spec import IOType, ModbusChannelSpec, ModuleSpec
@@ -72,11 +72,11 @@ class Wg750DaliMaster(WagoModule):
         self._initialized = True
         if self.auto_create_channels:
             self.create_channels()
-            self.groups: list[DaliChannel] = [
-                DaliChannel(address, self.dali_communication_register)
-                for address in range(0x40, 0x50)
-            ]
-            self.all: DaliChannel = DaliChannel(0x3F, self.dali_communication_register)
+        self.groups: list[DaliChannel] = [
+            DaliChannel(address, self.dali_communication_register)
+            for address in range(0x40, 0x50)
+        ]
+        self.all: DaliChannel = DaliChannel(0x3F, self.dali_communication_register)
 
         self.setup: ModuleSetup = ModuleSetup(self.dali_communication_register)
         self.status: ModuleStatus = ModuleStatus(self.dali_communication_register)
@@ -242,9 +242,6 @@ class AsyncWg750DaliMaster(WagoModule):
             WagoModuleError: If the Modbus address is not set.
 
         """
-        from typing import cast
-
-        from wg750xxx.modbus.state import ModbusConnection
         super().__init__(index, cast(ModbusConnection, modbus_connection), modbus_address=modbus_address, module_identifier=module_identifier, config=config, auto_create_channels=auto_create_channels, update_interval=update_interval, **kwargs)
         if self.modbus_address is None:
             raise WagoModuleError("Modbus address not set")
@@ -253,6 +250,11 @@ class AsyncWg750DaliMaster(WagoModule):
         )
         self._initialized = True
         # Note: async users must call async create_channels, setup, status, commands, etc.
+        self.groups: list[AsyncDaliChannel] = [
+            AsyncDaliChannel(address, self.dali_communication_register)
+            for address in range(0x40, 0x50)
+        ]
+        self.all: AsyncDaliChannel = AsyncDaliChannel(0x3F, self.dali_communication_register)
 
     async def async_create_channels(self) -> None:
         """Asynchronously create and append DALI channels for a fixed address range."""
@@ -265,11 +267,6 @@ class AsyncWg750DaliMaster(WagoModule):
                     dali_communication_register=self.dali_communication_register,
                 )
             )
-        self.groups: list[AsyncDaliChannel] = [
-            AsyncDaliChannel(address, self.dali_communication_register)
-            for address in range(0x40, 0x50)
-        ]
-        self.all: AsyncDaliChannel = AsyncDaliChannel(0x3F, self.dali_communication_register)
 
     async def notify_value_change(self, new_value: Any) -> None:
         """Asynchronously notify the module that a channel value has changed.

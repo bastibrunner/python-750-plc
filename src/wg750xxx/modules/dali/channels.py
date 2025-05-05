@@ -161,6 +161,10 @@ class AsyncDaliChannel(DaliChannel):
             update_interval (Optional[int]): Optional polling interval in seconds.
 
         """
+        super().__init__(
+            dali_address=dali_address,
+            dali_communication_register=dali_communication_register,
+        )
         self.dali_address = dali_address
         self.dali_communication_register: AsyncDaliCommunicationRegister = dali_communication_register  # type: ignore[assignment]
         self.channel_type = "Dali"

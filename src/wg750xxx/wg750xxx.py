@@ -3,6 +3,7 @@
 Represents a Wago 750 controller and its connected modules.
 """
 
+import asyncio
 from collections.abc import Iterator
 import logging
 from typing import Any, overload
@@ -654,7 +655,6 @@ class AsyncPLCHub:
         self.is_initialized: bool = False
         self._next_address: AddressDict = self._first_address.copy()
         if initialize:
-            import asyncio
             self._init_task = asyncio.create_task(self.initialize())
 
     async def connect(self) -> None:
