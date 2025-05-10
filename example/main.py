@@ -11,9 +11,9 @@ from typing import Any
 
 import yaml
 
-from wg750xxx.modules.channel import WagoChannel
-from wg750xxx.settings import HubConfig
-from wg750xxx.wg750xxx import PLCHub
+from src.wg750xxx.HubConfig import HubConfig
+from src.wg750xxx.modules.WagoChannel import WagoChannel
+from src.wg750xxx.PLCHub import PLCHub
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)

@@ -7,10 +7,10 @@ from typing import cast
 
 import pytest
 
-from wg750xxx.modules.dali.dali_communication import DaliOutputMessage
-from wg750xxx.modules.dali.module_setup import ModuleSetup
+from src.wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from src.wg750xxx.modules.dali.ModuleSetup import ModuleSetup
+from src.wg750xxx.PLCHub import PLCHub
 from wg750xxx.modules.dali.modules import DaliChannel, Wg750DaliMaster
-from wg750xxx.wg750xxx import PLCHub
 
 from .mock.mock_modbus_tcp_client_for_dali_module import (
     MockModbusTcpClientForDaliModule,

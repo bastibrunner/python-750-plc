@@ -5,10 +5,10 @@ import logging
 from random import randint
 import re
 
-from wg750xxx.modules.digital.modules import Wg750DigitalIn, Wg750DigitalOut
-from wg750xxx.wg750xxx import PLCHub
-
-from .mock.mock_modbus_tcp_client import MockModbusTcpClient
+from src.wg750xxx.PLCHub import PLCHub
+from tests.mock.MockModbusTcpClient import MockModbusTcpClient
+from wg750xxx.modules.digital.Wg750DigitalIn import Wg750DigitalIn
+from wg750xxx.modules.digital.Wg750DigitalOut import Wg750DigitalOut
 
 logger = logging.getLogger(__name__)
 

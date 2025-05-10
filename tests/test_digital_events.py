@@ -6,10 +6,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from wg750xxx.modbus.state import Discrete, ModbusConnection
-from wg750xxx.modules.digital.channels import DigitalEvent, DigitalIn, EventButton
-from wg750xxx.settings import ChannelConfig
-from wg750xxx.wg750xxx import PLCHub
+from wg750xxx.modbus.Discrete import Discrete
+from wg750xxx.modbus.ModbusConnection import ModbusConnection
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.digital.channels.DigitalIn import DigitalIn
+from wg750xxx.modules.digital.DigitalEventChannel import DigitalEventChannel
+from wg750xxx.modules.digital.EventButtonChannel import EventButton
+from wg750xxx.PLCHub import PLCHub
 
 # ruff: noqa: SLF001
 
@@ -114,7 +117,7 @@ async def test_short_press_event(event_button):
     await asyncio.sleep(event_button.DOUBLE_TAP_TIMEOUT + 0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEvent.PRESSED.value)
+    callback_mock.assert_called_with(DigitalEventChannel.PRESSED.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -147,7 +150,7 @@ async def test_double_tap_event(event_button):
     await asyncio.sleep(0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEvent.DOUBLE_TAP.value)
+    callback_mock.assert_called_with(DigitalEventChannel.DOUBLE_TAP.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -176,7 +179,7 @@ async def test_long_press_event(event_button):
     await asyncio.sleep(0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEvent.LONG_PRESS.value)
+    callback_mock.assert_called_with(DigitalEventChannel.LONG_PRESS.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -199,7 +202,7 @@ async def test_hold_events(event_button):
     await asyncio.sleep(event_button.HOLD_DURATION + 0.1)
 
     # Verify HOLD_START was triggered
-    callback_mock.assert_called_with(DigitalEvent.HOLD_START.value)
+    callback_mock.assert_called_with(DigitalEventChannel.HOLD_START.value)
 
     # Reset the mock to check for the LONG_PRESS event when released
     callback_mock.reset_mock()
@@ -212,7 +215,7 @@ async def test_hold_events(event_button):
 
     # Based on the implementation, when a HOLD_START has occurred,
     # releasing the button actually generates a LONG_PRESS event
-    callback_mock.assert_called_with(DigitalEvent.LONG_PRESS.value)
+    callback_mock.assert_called_with(DigitalEventChannel.LONG_PRESS.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -253,7 +256,7 @@ async def test_debounce(event_button):
     await asyncio.sleep(event_button.DOUBLE_TAP_TIMEOUT + 0.1)
 
     # Now we should see the button press event
-    callback_mock.assert_called_with(DigitalEvent.PRESSED.value)
+    callback_mock.assert_called_with(DigitalEventChannel.PRESSED.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()

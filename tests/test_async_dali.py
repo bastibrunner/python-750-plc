@@ -4,9 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from wg750xxx.modbus.state import AsyncModbusConnection, ModbusChannelSpec
-from wg750xxx.modules.dali.modules import AsyncDaliChannel, AsyncWg750DaliMaster
-from wg750xxx.wg750xxx import AsyncPLCHub
+from src.wg750xxx.AsyncPLCHub import AsyncPLCHub
+from wg750xxx.modbus.AsyncModbusConnection import AsyncModbusConnection
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.dali.AsyncDaliChannel import AsyncDaliChannel
+from wg750xxx.modules.dali.AsyncWg750DaliMaster import AsyncWg750DaliMaster
 
 
 @pytest.mark.asyncio

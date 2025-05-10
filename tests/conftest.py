@@ -8,13 +8,11 @@ from unittest.mock import patch
 
 import pytest
 
-from wg750xxx.settings import HubConfig
-from wg750xxx.wg750xxx import PLCHub
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.PLCHub import PLCHub
 
-from .mock.mock_modbus_tcp_client import MockModbusTcpClient
-from .mock.mock_modbus_tcp_client_for_dali_module import (
-    MockModbusTcpClientForDaliModule,
-)
+from .mock.MockModbusTcpClient import MockModbusTcpClient
+from .mock.MockModbusTcpClientForDaliModule import MockModbusTcpClientForDaliModule
 
 logger = logging.getLogger(__name__)
 

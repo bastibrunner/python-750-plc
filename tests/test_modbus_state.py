@@ -3,8 +3,10 @@
 # pylint: disable=protected-access,redefined-outer-name
 import numpy as np
 
-from wg750xxx.modbus.registers import Bits, Words
-from wg750xxx.modbus.state import ModbusChannelSpec, ModbusState
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusState import ModbusState
+from wg750xxx.modbus.Words import Words
 
 
 def test_modbus_state_get_changed_addresses() -> None:

@@ -3,8 +3,9 @@
 # pylint: disable=protected-access,redefined-outer-name
 import pytest
 
-from wg750xxx.settings import HubConfig, ModuleConfig
-from wg750xxx.wg750xxx import PLCHub
+from src.wg750xxx.PLCHub import PLCHub
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 # ruff: noqa: SLF001
 

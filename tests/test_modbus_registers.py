@@ -4,7 +4,9 @@
 import numpy as np
 import pytest
 
-from wg750xxx.modbus.registers import Bits, Bytes, Words
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.Bytes import Bytes
+from wg750xxx.modbus.Words import Words
 
 # ruff: noqa: SLF001
 
@@ -174,7 +176,7 @@ def test_bits_to_int_method():
     bits_instance = Bits([True, False, True, True, False, False, True, True])
 
     # Convert the bits to an integer
-    int_instance = bits_instance.value_to_int()
+    int_instance = bits_instance.to_int()
 
     # Verify the integer is a new integer with the correct value
     assert isinstance(int_instance, int)
@@ -205,10 +207,10 @@ def test_bits_to_int_method_with_byte_order():
     )
 
     # Convert the bits to an integer with the correct byte order
-    int_instance = bits_instance.value_to_int(byteorder="big")
+    int_instance = bits_instance.to_int(byteorder="big")
     assert isinstance(int_instance, int)
     assert int_instance == 0b0011100111100101
-    int_instance = bits_instance.value_to_int(byteorder="little")
+    int_instance = bits_instance.to_int(byteorder="little")
     assert isinstance(int_instance, int)
     assert int_instance == 0b1110010100111001
 
@@ -218,7 +220,7 @@ def test_words_to_bytes_method():
     # Create a Words instance
     words_instance = Words([0x01FF, 0x02FF])
     # Convert the words to a Bytes instance
-    bytes_instance = words_instance.bytes()
+    bytes_instance = words_instance.to_bytes()
     # Verify the Bytes instance is a new Bytes instance with the same values
     assert isinstance(bytes_instance, Bytes)
     assert len(bytes_instance) == 4
@@ -231,7 +233,7 @@ def test_words_to_bytes_method_with_byte_order():
     words = Words([0x01FF, 0x02FF])
 
     # Convert the words to a Bytes instance with the correct byte order
-    bytes_instance = words.bytes(byteorder="big")
+    bytes_instance = words.to_bytes(byteorder="big")
 
     # Verify the Bytes instance is a new Bytes instance with the correct byte order
     assert isinstance(bytes_instance, Bytes)
@@ -269,16 +271,14 @@ def test_words_to_int_method(testvalues: dict[str, Words | int]) -> None:
     # Create a Words instance
     words = testvalues["words"]
     assert isinstance(words, Words)
-    assert words.value_to_int(byteorder="big") == testvalues["expected_int_big"], (
-        f"Failed for {testvalues['words']} with big endian word order: Expected {testvalues['expected_int_big']:0X} but got {words.value_to_int(byteorder='big'):0X}"
+    assert words.to_int(byteorder="big") == testvalues["expected_int_big"], (
+        f"Failed for {testvalues['words']} with big endian word order: Expected {testvalues['expected_int_big']:0X} but got {words.to_int(byteorder='big'):0X}"
     )
-    assert (
-        words.value_to_int(byteorder="little") == testvalues["expected_int_little"]
-    ), (
-        f"Failed for {testvalues['words']} with little endian word order: Expected {testvalues['expected_int_little']:0X} but got {words.value_to_int(byteorder='little'):0X}"
+    assert words.to_int(byteorder="little") == testvalues["expected_int_little"], (
+        f"Failed for {testvalues['words']} with little endian word order: Expected {testvalues['expected_int_little']:0X} but got {words.to_int(byteorder='little'):0X}"
     )
-    assert words.value_to_int() == testvalues["expected_int_big"], (
-        f"Failed for {testvalues['words']} with default (big) endian word order: Expected {testvalues['expected_int_big']:0X} but got {words.value_to_int():0X}"
+    assert words.to_int() == testvalues["expected_int_big"], (
+        f"Failed for {testvalues['words']} with default (big) endian word order: Expected {testvalues['expected_int_big']:0X} but got {words.to_int():0X}"
     )
 
 
@@ -295,25 +295,25 @@ def test_bytes_to_int_method():
     """Test that the Bytes.to_int() method returns an integer."""
     # Create a Bytes instance
     bytes_instance = Bytes([0xFF])
-    assert bytes_instance.value_to_int() == 0xFF, (
-        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.value_to_int()}"
+    assert bytes_instance.to_int() == 0xFF, (
+        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.to_int()}"
     )
-    assert bytes_instance.value_to_int(byteorder="big") == 0xFF, (
-        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.value_to_int(byteorder='big')}"
+    assert bytes_instance.to_int(byteorder="big") == 0xFF, (
+        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.to_int(byteorder='big')}"
     )
-    assert bytes_instance.value_to_int(byteorder="little") == 0xFF, (
-        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.value_to_int(byteorder='little')}"
+    assert bytes_instance.to_int(byteorder="little") == 0xFF, (
+        f"Failed for Bytes([0xFF]): Expected {0xFF} but got {bytes_instance.to_int(byteorder='little')}"
     )
 
     bytes_instance = Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5])
-    assert bytes_instance.value_to_int() == 0xF5F4F3F2F1, (
-        f"Default byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF1F2F3F4F5:0X} but got {bytes_instance.value_to_int():0X}"
+    assert bytes_instance.to_int() == 0xF5F4F3F2F1, (
+        f"Default byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF1F2F3F4F5:0X} but got {bytes_instance.to_int():0X}"
     )
-    assert bytes_instance.value_to_int(byteorder="big") == 0xF1F2F3F4F5, (
-        f"Big endian byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF1F2F3F4F5:0X} but got {bytes_instance.value_to_int(byteorder='big'):0X}"
+    assert bytes_instance.to_int(byteorder="big") == 0xF1F2F3F4F5, (
+        f"Big endian byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF1F2F3F4F5:0X} but got {bytes_instance.to_int(byteorder='big'):0X}"
     )
-    assert bytes_instance.value_to_int(byteorder="little") == 0xF5F4F3F2F1, (
-        f"Little endian byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF5F4F3F2F1:0X} but got {bytes_instance.value_to_int(byteorder='little'):0X}"
+    assert bytes_instance.to_int(byteorder="little") == 0xF5F4F3F2F1, (
+        f"Little endian byte order failed for Bytes([0xF1, 0xF2, 0xF3, 0xF4, 0xF5]): Expected {0xF5F4F3F2F1:0X} but got {bytes_instance.to_int(byteorder='little'):0X}"
     )
 
 
@@ -325,23 +325,23 @@ def test_conversion_chain() -> None:
     int_instance = 0xFF121F01
 
     # From words to int and back to words
-    int_instance_2 = words_instance.value_to_int()
+    int_instance_2 = words_instance.to_int()
     words_instance_2 = Words(int_instance_2)
     assert words_instance == words_instance_2
 
     # From bytes to int and back to bytes
-    int_instance_4 = bytes_instance.value_to_int()
+    int_instance_4 = bytes_instance.to_int()
     bytes_instance_4 = Bytes(int_instance_4)
     assert bytes_instance == bytes_instance_4
 
     # From int to bytes and back to int
     bytes_instance_5 = Bytes(int_instance)
-    int_instance_5 = bytes_instance_5.value_to_int()
+    int_instance_5 = bytes_instance_5.to_int()
     assert int_instance == int_instance_5
 
     # From words to bytes and back to words
-    bytes_instance_3 = words_instance.bytes(byteorder="big")
-    int_instance_3 = bytes_instance_3.value_to_int(byteorder="little")
+    bytes_instance_3 = words_instance.to_bytes(byteorder="big")
+    int_instance_3 = bytes_instance_3.to_int(byteorder="little")
     words_instance_3 = Words(Words.from_int(int_instance_3, byteorder="big"))
     assert words_instance == words_instance_3
 

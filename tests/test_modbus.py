@@ -4,9 +4,8 @@
 import logging
 from random import randint
 
-from wg750xxx.wg750xxx import PLCHub
-
-from .mock.mock_modbus_tcp_client import MockModbusTcpClient
+from src.wg750xxx.PLCHub import PLCHub
+from tests.mock.MockModbusTcpClient import MockModbusTcpClient
 
 # Using fixtures from conftest.py now
 

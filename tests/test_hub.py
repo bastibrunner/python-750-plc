@@ -7,8 +7,8 @@ from typing import Literal
 import pytest
 from pytest_subtests import SubTests
 
-from wg750xxx.modules.module import WagoModule
-from wg750xxx.wg750xxx import PLCHub
+from wg750xxx.modules.WagoModule import WagoModule
+from wg750xxx.PLCHub import PLCHub
 
 logger = logging.getLogger(__name__)
 
