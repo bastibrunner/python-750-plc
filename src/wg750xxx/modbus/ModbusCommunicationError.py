@@ -1,6 +1,6 @@
 """Implementation of ModbusCommunicationError."""
 
-from .ModbusException import ModbusException
+from wg750xxx.modbus.ModbusException import ModbusException
 
 
 class ModbusCommunicationError(ModbusException):

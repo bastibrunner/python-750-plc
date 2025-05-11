@@ -1,6 +1,6 @@
 """Implementation of DaliBusError."""
 
-from .dali.DaliError import DaliError
+from wg750xxx.modules.dali.DaliError import DaliError
 
 
 class DaliBusError(DaliError):

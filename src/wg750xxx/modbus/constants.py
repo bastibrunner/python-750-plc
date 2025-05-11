@@ -1,5 +1,5 @@
 """Constants used in the modbus package."""
-from .Register import Register
+from wg750xxx.modbus.Register import Register
 
 test_constants = [
     Register(8192, [0]),

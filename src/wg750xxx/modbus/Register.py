@@ -4,7 +4,7 @@ from typing import Self
 
 import numpy as np
 
-from .Words import Words
+from wg750xxx.modbus.Words import Words
 
 
 class Register(Words):

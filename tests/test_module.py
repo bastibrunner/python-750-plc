@@ -7,12 +7,12 @@ from collections.abc import Generator
 import pytest
 from pytest_socket import enable_socket, socket_allow_hosts
 
-from src.wg750xxx.modules.IOType import IOType
-from src.wg750xxx.modules.WagoModule import WagoModule
-from src.wg750xxx.PLCHub import PLCHub
 from wg750xxx.HubConfig import HubConfig
 from wg750xxx.modbus.types import ModbusChannelType
+from wg750xxx.modules.IOType import IOType
 from wg750xxx.modules.ModuleConfig import ModuleConfig
+from wg750xxx.modules.WagoModule import WagoModule
+from wg750xxx.PLCHub import PLCHub
 
 
 @pytest.fixture(scope="module")

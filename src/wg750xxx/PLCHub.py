@@ -4,16 +4,16 @@ import logging
 
 from pymodbus.client import ModbusTcpClient
 
-from .ControllerInfo import ControllerInfo
-from .HubConfig import HubConfig
-from .modbus.constants import Register, test_constants
-from .modbus.ModbusChannelSpec import ModbusChannelSpec
-from .modbus.ModbusConnection import ModbusConnection
-from .modbus.types import AddressDict
-from .modules.ModuleConfig import ModuleConfig
-from .modules.ModuleIdentifier import ModuleIdentifier
-from .modules.WagoModule import WagoModule
-from .ModulesList import ModulesList
+from wg750xxx.ControllerInfo import ControllerInfo
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modbus.constants import Register, test_constants
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusConnection import ModbusConnection
+from wg750xxx.modbus.types import AddressDict
+from wg750xxx.modules.ModuleConfig import ModuleConfig
+from wg750xxx.modules.ModuleIdentifier import ModuleIdentifier
+from wg750xxx.modules.WagoModule import WagoModule
+from wg750xxx.ModulesList import ModulesList
 
 log = logging.getLogger(__name__)
 

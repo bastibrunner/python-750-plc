@@ -3,13 +3,13 @@
 import logging
 import time
 
-from wg750xxx.modbus.types import AddressDict, AsyncModbusConnection
-
-from .dali.ControlByte import ControlByte
-from .dali.DaliError import DaliError
-from .dali.DaliInputMessage import DaliInputMessage
-from .dali.DaliOutputMessage import DaliOutputMessage
-from .dali.StatusByte import StatusByte
+from wg750xxx.modbus.AsyncModbusConnection import AsyncModbusConnection
+from wg750xxx.modbus.types import AddressDict
+from wg750xxx.modules.dali.ControlByte import ControlByte
+from wg750xxx.modules.dali.DaliError import DaliError
+from wg750xxx.modules.dali.DaliInputMessage import DaliInputMessage
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from wg750xxx.modules.dali.StatusByte import StatusByte
 
 log = logging.getLogger(__name__)
 

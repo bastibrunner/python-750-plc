@@ -9,9 +9,11 @@ import pytest
 from wg750xxx.modbus.Discrete import Discrete
 from wg750xxx.modbus.ModbusConnection import ModbusConnection
 from wg750xxx.modules.ChannelConfig import ChannelConfig
-from wg750xxx.modules.digital.channels.DigitalIn import DigitalIn
-from wg750xxx.modules.digital.DigitalEventChannel import DigitalEventChannel
-from wg750xxx.modules.digital.EventButtonChannel import EventButton
+from wg750xxx.modules.digital.DigitalEventChannelEvents import DigitalEventChannelEvents
+from wg750xxx.modules.digital.DigitalInChannel import (
+    DigitalInChannel,
+    EventButtonChannel,
+)
 from wg750xxx.PLCHub import PLCHub
 
 # ruff: noqa: SLF001
@@ -27,16 +29,16 @@ def mock_modbus_connection():
 
 @pytest.fixture
 def event_button(mock_modbus_connection):
-    """Create an EventButton instance for testing."""
+    """Create an EventButtonChannel instance for testing."""
     discrete = Discrete(0, mock_modbus_connection)
     config = ChannelConfig(
         name="Test Button", type="Digital In", device_class="event_button"
     )
-    return EventButton(discrete, config)
+    return EventButtonChannel(discrete, config)
 
 
 def test_channel_is_event_button_when_device_class_set(configured_hub: PLCHub) -> None:
-    """Test that channels are created as EventButton when device_class is set appropriately."""
+    """Test that channels are created as EventButtonChannel when device_class is set appropriately."""
     # Find a digital input module to modify
     digital_input_modules = [
         module
@@ -57,41 +59,41 @@ def test_channel_is_event_button_when_device_class_set(configured_hub: PLCHub) -
     )
 
     # Create the event button directly
-    event_button = EventButton(discrete, event_config)
+    event_button = EventButtonChannel(discrete, event_config)
 
-    # Verify the new channel is an EventButton
-    assert isinstance(event_button, EventButton), (
-        "Channel was not converted to an EventButton"
+    # Verify the new channel is an EventButtonChannel
+    assert isinstance(event_button, EventButtonChannel), (
+        "Channel was not converted to an EventButtonChannel"
     )
     assert event_button.device_class == "event_button"
 
 
 def test_get_instance_returns_event_button(mock_modbus_connection):
-    """Test that get_instance returns an EventButton when device_class is set to event_button."""
+    """Test that get_instance returns an EventButtonChannel when device_class is set to event_button."""
     discrete = Discrete(0, mock_modbus_connection)
     config = ChannelConfig(
         name="Test Button", type="Digital In", device_class="event_button"
     )
-    digital_in = DigitalIn(discrete, config)
+    digital_in = DigitalInChannel(discrete, config)
 
     instance = digital_in.get_instance()
 
-    assert isinstance(instance, EventButton)
+    assert isinstance(instance, EventButtonChannel)
     assert instance.device_class == "event_button"
 
 
 def test_normal_get_instance(mock_modbus_connection):
-    """Test that get_instance returns a regular DigitalIn when device_class is not event_button."""
+    """Test that get_instance returns a regular DigitalInChannel when device_class is not event_button."""
     discrete = Discrete(0, mock_modbus_connection)
     config = ChannelConfig(
         name="Test Input", type="Digital In", device_class="binary_sensor"
     )
-    digital_in = DigitalIn(discrete, config)
+    digital_in = DigitalInChannel(discrete, config)
 
     instance = digital_in.get_instance()
 
-    assert isinstance(instance, DigitalIn)
-    assert not isinstance(instance, EventButton)
+    assert isinstance(instance, DigitalInChannel)
+    assert not isinstance(instance, EventButtonChannel)
 
 
 @pytest.mark.asyncio
@@ -117,7 +119,7 @@ async def test_short_press_event(event_button):
     await asyncio.sleep(event_button.DOUBLE_TAP_TIMEOUT + 0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEventChannel.PRESSED.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.PRESSED.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -150,7 +152,7 @@ async def test_double_tap_event(event_button):
     await asyncio.sleep(0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEventChannel.DOUBLE_TAP.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.DOUBLE_TAP.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -179,7 +181,7 @@ async def test_long_press_event(event_button):
     await asyncio.sleep(0.1)
 
     # Check if correct event was generated
-    callback_mock.assert_called_with(DigitalEventChannel.LONG_PRESS.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.LONG_PRESS.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -202,7 +204,7 @@ async def test_hold_events(event_button):
     await asyncio.sleep(event_button.HOLD_DURATION + 0.1)
 
     # Verify HOLD_START was triggered
-    callback_mock.assert_called_with(DigitalEventChannel.HOLD_START.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.HOLD_START.value)
 
     # Reset the mock to check for the LONG_PRESS event when released
     callback_mock.reset_mock()
@@ -215,7 +217,7 @@ async def test_hold_events(event_button):
 
     # Based on the implementation, when a HOLD_START has occurred,
     # releasing the button actually generates a LONG_PRESS event
-    callback_mock.assert_called_with(DigitalEventChannel.LONG_PRESS.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.LONG_PRESS.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()
@@ -256,7 +258,7 @@ async def test_debounce(event_button):
     await asyncio.sleep(event_button.DOUBLE_TAP_TIMEOUT + 0.1)
 
     # Now we should see the button press event
-    callback_mock.assert_called_with(DigitalEventChannel.PRESSED.value)
+    callback_mock.assert_called_with(DigitalEventChannelEvents.PRESSED.value)
 
     # Clean up pending tasks
     event_button._cancel_all_pending_tasks()

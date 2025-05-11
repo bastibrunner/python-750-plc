@@ -1,8 +1,7 @@
 """Implementation of DaliInputMessage."""
 
 from wg750xxx.modbus.Words import Words
-
-from .dali.StatusByte import StatusByte
+from wg750xxx.modules.dali.StatusByte import StatusByte
 
 
 class DaliInputMessage:

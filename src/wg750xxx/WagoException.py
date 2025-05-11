@@ -1,6 +1,6 @@
 """Implementation of WagoException."""
 
-from .modules.constants import ERROR_CODES
+from wg750xxx.modules.constants import ERROR_CODES
 
 
 class WagoException(Exception):

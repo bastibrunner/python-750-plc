@@ -1,8 +1,8 @@
 """Implementation of DaliChannelCommands."""
 
-from .DaliChannelBase import DaliChannelBase
-from .DaliOutputMessage import DaliOutputMessage
-from .helpers import check_value_range
+from wg750xxx.modules.dali.DaliChannelBase import DaliChannelBase
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from wg750xxx.modules.dali.helpers import check_value_range
 
 
 class DaliChannelCommands(DaliChannelBase):

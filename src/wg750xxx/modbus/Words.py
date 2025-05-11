@@ -6,8 +6,6 @@ from typing import Any, Literal, Self
 
 import numpy as np
 
-from .Bits import Bits
-from .Bytes import Bytes
 from .RegisterProtocol import Endianness, RegisterProtocol
 
 
@@ -198,8 +196,13 @@ class Words(RegisterProtocol):
         """
         return self.to_bytes(byteorder).to_int()
 
-    def to_bits(self) -> Bits:
+    def to_bits(self, wordorder: Endianness = 'big', byteorder: str='little', bitorder: Endianness = 'big') -> Any:
         """Return the word register as a Bits register.
+
+        Args:
+            wordorder (Endianness): Word order for conversion.
+            byteorder (str): Byte order for conversion.
+            bitorder (Endianness): Bit order for conversion.
 
         Returns:
             Bits: Bits register.
@@ -210,11 +213,13 @@ class Words(RegisterProtocol):
             bit_list.extend(bool(word >> i & 1) for i in range(15, -1, -1))
         return self._to_bits(bit_list)
 
-    def to_bytes(self, byteorder: str='little') -> Bytes:
+    def to_bytes(self, wordorder: Endianness = 'big', byteorder: str='little', bitorder: Endianness = 'big') -> Any:
         """Convert the word register to a Bytes register.
 
         Args:
             byteorder (str): Byte order for conversion.
+            bitorder (Endianness): Bit order for conversion.
+            wordorder (Endianness): Word order for conversion.
 
         Returns:
             Bytes: Bytes register.
@@ -236,8 +241,18 @@ class Words(RegisterProtocol):
                 byte_list.append(low_byte)
         return self._to_bytes(byte_list)
 
-    def to_words(self, wordorder: Endianness = 'big') -> Any:
-        """Return the word register as a Words register (self or reordered)."""
+    def to_words(self, wordorder: Endianness = 'big', byteorder: Endianness ='little', bitorder: Endianness = 'big') -> Any:
+        """Return the word register as a Words register (self or reordered).
+
+        Args:
+            wordorder (Endianness): Word order for conversion.
+            byteorder (Endianness): Byte order for conversion.
+            bitorder (Endianness): Bit order for conversion.
+
+        Returns:
+            Any: Words register.
+
+        """
         if wordorder == 'big':
             return self._to_words(np.flip(self._words).tolist())
         return self.copy()

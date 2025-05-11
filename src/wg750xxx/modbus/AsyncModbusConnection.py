@@ -2,12 +2,12 @@
 
 from pymodbus.client import AsyncModbusTcpClient
 
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusCommunicationError import ModbusCommunicationError
+from wg750xxx.modbus.ModbusState import ModbusState
+from wg750xxx.modbus.Words import Words
 from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
-
-from .constants import Bits, Words
-from .ModbusChannelSpec import ModbusChannelSpec
-from .ModbusCommunicationError import ModbusCommunicationError
-from .ModbusState import ModbusState
 
 
 class AsyncModbusConnection:

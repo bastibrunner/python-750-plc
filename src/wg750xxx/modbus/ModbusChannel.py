@@ -3,8 +3,8 @@
 from abc import abstractmethod
 from typing import Any, ClassVar, Literal, Self
 
-from .ModbusChannelSpec import ModbusChannelSpec
-from .ModbusConnection import ModbusConnection
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusConnection import ModbusConnection
 
 ModbusChannelType = Literal['coil', 'discrete', 'input', 'holding']
 AddressDict = dict[ModbusChannelType, int]

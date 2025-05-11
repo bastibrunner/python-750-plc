@@ -5,11 +5,11 @@ import logging
 
 import pytest
 
-from src.wg750xxx.modules.WagoModuleError import WagoModuleError
-from src.wg750xxx.PLCHub import PLCHub
 from tests.mock.MockModbusTcpClient import MockModbusTcpClient
 from wg750xxx.HubConfig import HubConfig
 from wg750xxx.modules.ModuleConfig import ModuleConfig
+from wg750xxx.modules.WagoModuleError import WagoModuleError
+from wg750xxx.PLCHub import PLCHub
 
 logger = logging.getLogger(__name__)
 

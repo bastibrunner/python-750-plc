@@ -6,8 +6,8 @@ from typing import Any, Self, overload
 
 import numpy as np
 
-from .RegisterProtocol import Endianness, RegisterProtocol
-from .Words import Words
+from wg750xxx.modbus.RegisterProtocol import Endianness, RegisterProtocol
+from wg750xxx.modbus.Words import Words
 
 
 class Bits(RegisterProtocol):
@@ -184,24 +184,24 @@ class Bits(RegisterProtocol):
         """
         return ''.join([f'{b:016b}' for b in self._bits])
 
-    def to_int(self) -> int:
+    def to_int(self, bitorder: Endianness = 'big') -> int:
         """Return the bit register as an integer.
 
         Args:
-            byteorder (Literal["big", "little"]): Byte order for conversion.
+            bitorder (Literal["big", "little"]): Bit order for conversion.
 
         Returns:
             int: Integer value.
 
         """
-        return self.to_bytes().to_int()
+        return self.to_bytes(bitorder=bitorder).to_int()
 
     def to_bits(self, wordorder: Endianness = 'big', byteorder: Endianness = 'big', bitorder: Endianness = 'big') -> Any:
         """Return the bit register as a Bits register (self)."""
         if wordorder != self._wordorder or byteorder != self._byteorder:
             raise ValueError('Setting wordorder or byteorder is not supported for Bits.')
         if bitorder != self._bitorder:
-            return self._to_bits(np.flip(self._bits))
+            return self._to_bits(np.flip(self._bits).tolist())
         return self
 
     def to_bytes(self, wordorder: Endianness = 'big', byteorder: Endianness = 'big', bitorder: Endianness = 'big') -> Any:
@@ -228,16 +228,20 @@ class Bits(RegisterProtocol):
             bytes_list.reverse()
         return self._to_bytes(bytes_list)
 
-    def to_words(self, wordorder: Endianness = 'big') -> Any:
+    def to_words(self, wordorder: Endianness = 'big', byteorder: Endianness = 'big', bitorder: Endianness = 'big') -> Any:
         """Return the bit register as a Words register.
 
         Args:
             wordorder (Literal["big", "little"]): Word order for conversion.
+            byteorder (Literal["big", "little"]): Byte order for conversion.
+            bitorder (Literal["big", "little"]): Bit order for conversion.
 
         Returns:
             Words: Words register.
 
         """
+        if wordorder != self._wordorder:
+            raise ValueError('Setting wordorder is not supported for Bits.')
         padding = (16 - len(self._bits) % 16) % 16
         padded_bits = np.pad(self._bits, (0, padding), mode='constant', constant_values=0)
         words_list = []

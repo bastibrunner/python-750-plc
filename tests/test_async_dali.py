@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.wg750xxx.AsyncPLCHub import AsyncPLCHub
+from wg750xxx.AsyncPLCHub import AsyncPLCHub
 from wg750xxx.modbus.AsyncModbusConnection import AsyncModbusConnection
 from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
 from wg750xxx.modules.dali.AsyncDaliChannel import AsyncDaliChannel

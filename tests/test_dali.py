@@ -7,14 +7,13 @@ from typing import cast
 
 import pytest
 
-from src.wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
-from src.wg750xxx.modules.dali.ModuleSetup import ModuleSetup
-from src.wg750xxx.PLCHub import PLCHub
-from wg750xxx.modules.dali.modules import DaliChannel, Wg750DaliMaster
+from wg750xxx.modules.dali.DaliChannel import DaliChannel
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from wg750xxx.modules.dali.ModuleSetup import ModuleSetup
+from wg750xxx.modules.dali.Wg750DaliMaster import Wg750DaliMaster
+from wg750xxx.PLCHub import PLCHub
 
-from .mock.mock_modbus_tcp_client_for_dali_module import (
-    MockModbusTcpClientForDaliModule,
-)
+from .mock.MockModbusTcpClientForDaliModule import MockModbusTcpClientForDaliModule
 
 log: logging.Logger = logging.getLogger(__name__)
 

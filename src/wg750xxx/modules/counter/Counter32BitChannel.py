@@ -2,9 +2,10 @@
 
 from typing import Any
 
+from wg750xxx.modules.counter.CounterCommunicationRegister import (
+    CounterCommunicationRegister,
+)
 from wg750xxx.modules.WagoChannel import WagoChannel
-
-from .CounterCommunicationRegister import CounterCommunicationRegister
 
 
 class Counter32BitChannel(WagoChannel):

@@ -3,7 +3,7 @@
 from enum import Enum
 
 
-class DigitalEventChannel(Enum):
+class DigitalEventChannelEvents(Enum):
     """Enumeration of digital events for event button channels.
 
     Events include double tap, long press, pressed, hold start, and hold end.

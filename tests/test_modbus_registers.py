@@ -74,7 +74,7 @@ def test_bits_to_bytes_method():
     bits_instance = Bits([True, False, True, False])
 
     # Convert the bits to a Bytes instance
-    bytes_instance = bits_instance.value_to_bytes()
+    bytes_instance = bits_instance.to_bytes()
 
     # Verify the Bytes instance is a new Bytes instance with the correct values
     assert isinstance(bytes_instance, Bytes)
@@ -101,7 +101,7 @@ def test_bits_to_bytes_method():
     )
 
     # Convert the bits to a Bytes instance
-    bytes_instance = bits_instance.value_to_bytes()
+    bytes_instance = bits_instance.to_bytes()
 
     # Verify the Bytes instance is a new Bytes instance with the correct values
     assert isinstance(bytes_instance, Bytes)
@@ -109,7 +109,7 @@ def test_bits_to_bytes_method():
     assert bytes_instance.value.tolist() == [0b00111001, 0b11100101]
 
     # Convert the bits to a Bytes instance
-    bytes_instance = bits_instance.value_to_bytes(byteorder="little")
+    bytes_instance = bits_instance.to_bytes(byteorder="little")
 
     # Verify the Bytes instance is a new Bytes instance with the correct values
     assert isinstance(bytes_instance, Bytes)
@@ -117,7 +117,7 @@ def test_bits_to_bytes_method():
     assert bytes_instance.value.tolist() == [0b11100101, 0b00111001]
 
     # Convert the bits to a Bytes instance
-    bytes_instance = bits_instance.value_to_bytes(byteorder="big")
+    bytes_instance = bits_instance.to_bytes(byteorder="big")
 
     # Verify the Bytes instance is a new Bytes instance with the correct values
     assert isinstance(bytes_instance, Bytes)
@@ -148,21 +148,21 @@ def test_bits_to_words_method():
     )
 
     # Convert the bits to a Words instance
-    words_instance = bits_instance.value_to_words()
+    words_instance = bits_instance.to_words()
 
     # Verify the Words instance is a new Words instance with the correct values
     assert isinstance(words_instance, Words)
     assert len(words_instance) == 1
     assert words_instance.value.tolist() == [0b0011100111100101]
 
-    words_instance = bits_instance.value_to_words(wordorder="little")
+    words_instance = bits_instance.to_words(wordorder="little")
 
     # Verify the Words instance is a new Words instance with the correct values
     assert isinstance(words_instance, Words)
     assert len(words_instance) == 1
     assert words_instance.value.tolist() == [0b0011100111100101]
 
-    words_instance = bits_instance.value_to_words(wordorder="big")
+    words_instance = bits_instance.to_words(wordorder="big")
 
     # Verify the Words instance is a new Words instance with the correct values
     assert isinstance(words_instance, Words)
@@ -207,10 +207,10 @@ def test_bits_to_int_method_with_byte_order():
     )
 
     # Convert the bits to an integer with the correct byte order
-    int_instance = bits_instance.to_int(byteorder="big")
+    int_instance = bits_instance.to_int(bitorder="big")
     assert isinstance(int_instance, int)
     assert int_instance == 0b0011100111100101
-    int_instance = bits_instance.to_int(byteorder="little")
+    int_instance = bits_instance.to_int(bitorder="little")
     assert isinstance(int_instance, int)
     assert int_instance == 0b1110010100111001
 

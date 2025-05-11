@@ -2,12 +2,11 @@
 
 from typing import Any
 
+from wg750xxx.modules.dali.DaliChannelCommands import DaliChannelCommands
+from wg750xxx.modules.dali.DaliChannelSetup import DaliChannelSetup
+from wg750xxx.modules.dali.DaliChannelStatus import DaliChannelStatus
+from wg750xxx.modules.dali.DaliCommunicationRegister import DaliCommunicationRegister
 from wg750xxx.modules.WagoChannel import WagoChannel
-
-from .DaliChannelCommands import DaliChannelCommands
-from .DaliChannelSetup import DaliChannelSetup
-from .DaliChannelStatus import DaliChannelStatus
-from .DaliCommunicationRegister import DaliCommunicationRegister
 
 
 class DaliChannel(DaliChannelCommands, WagoChannel):

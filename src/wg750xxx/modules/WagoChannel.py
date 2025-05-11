@@ -6,9 +6,8 @@ import time
 from typing import Any, Literal, Self
 
 from wg750xxx.modbus.ModbusChannel import ModbusChannel
-
-from .ChannelConfig import ChannelConfig
-from .constants import DEFAULT_SCAN_INTERVAL
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
 
 log = logging.getLogger(__name__)
 WagoChannelType = Literal['Digital In', 'Digital Out', 'Counter 16Bit', 'Counter 32Bit', 'Int8 In', 'Int8 Out', 'Int16 In', 'Int16 Out', 'Float16 In', 'Float16 Out', 'Dali']

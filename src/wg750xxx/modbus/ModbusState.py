@@ -2,8 +2,9 @@
 
 from typing import Literal, Optional, Self, get_args
 
-from .constants import Bits, Words
-from .ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.Words import Words
 
 ModbusChannelType = Literal['coil', 'discrete', 'input', 'holding']
 

@@ -49,7 +49,7 @@ def modbus_mock() -> Generator[MockModbusTcpClient]:
         A mock ModbusTcpClient that simulates modbus responses
 
     """
-    with patch("wg750xxx.wg750xxx.ModbusTcpClient") as modbus_tcp_client:
+    with patch("wg750xxx.PLCHub.ModbusTcpClient") as modbus_tcp_client:
         yield MockModbusTcpClient(modbus_tcp_client)
 
 
@@ -66,7 +66,7 @@ def modbus_mock_with_modules(
         A mock ModbusTcpClient configured with the specified modules
 
     """
-    with patch("wg750xxx.wg750xxx.ModbusTcpClient") as modbus_tcp_client:
+    with patch("wg750xxx.PLCHub.ModbusTcpClient") as modbus_tcp_client:
         yield MockModbusTcpClient(modbus_tcp_client, modules)
 
 
@@ -78,7 +78,7 @@ def dali_modbus_mock() -> Generator[MockModbusTcpClientForDaliModule]:
         A specialized mock for DALI module testing
 
     """
-    with patch("wg750xxx.wg750xxx.ModbusTcpClient") as modbus_tcp_client:
+    with patch("wg750xxx.PLCHub.ModbusTcpClient") as modbus_tcp_client:
         mock: MockModbusTcpClientForDaliModule = MockModbusTcpClientForDaliModule(
             modbus_tcp_client
         )

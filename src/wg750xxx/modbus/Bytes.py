@@ -6,8 +6,8 @@ from typing import Any, Literal, Self, overload
 
 import numpy as np
 
-from .Bits import Bits
-from .RegisterProtocol import Endianness, RegisterProtocol
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.RegisterProtocol import Endianness, RegisterProtocol
 
 
 class Bytes(RegisterProtocol):
@@ -22,14 +22,20 @@ class Bytes(RegisterProtocol):
 
     """
 
-    def __init__(self, value: list[int] | Self | np.ndarray[tuple[int, ...], np.dtype[np.uint8]] | int | None=None, size: int=0) -> None:
+    def __init__(self, value: list[int] | Self | np.ndarray[tuple[int, ...], np.dtype[np.uint8]] | int | None=None, size: int=0, bitorder: Endianness = 'big', byteorder: Endianness = 'big', wordorder: Endianness = 'big') -> None:
         """Initialize a Bytes register.
 
         Args:
             value (list[int] | Bytes | np.ndarray | int | None): Initial value for the byte register.
             size (int): Desired size of the register. Pads or truncates as needed.
+            bitorder (Endianness): Bit order for conversion.
+            byteorder (Endianness): Byte order for conversion.
+            wordorder (Endianness): Word order for conversion.
 
         """
+        self._bitorder: Endianness = bitorder
+        self._byteorder: Endianness = byteorder
+        self._wordorder: Endianness = wordorder
         self._bytes: np.ndarray[tuple[int, ...], np.dtype[np.uint8]]
         if value is None:
             self._bytes = np.array([], dtype=np.uint8)
@@ -58,13 +64,13 @@ class Bytes(RegisterProtocol):
     def bitorder(self, v: Endianness) -> None:
         """Set the bit order of the register."""
         if v != self._bitorder:
-            self._bits = np.flip(self._bits)
+            self._bits = np.flip(self._bytes.tolist())
             self._bitorder = v
 
     @property
     def byteorder(self) -> Endianness:
         """The byte order of the register."""
-        raise ValueError('Byteorder is not supported for Bits.')
+        return self._byteorder
 
     @byteorder.setter
     def byteorder(self, v: Endianness) -> None:
@@ -74,7 +80,7 @@ class Bytes(RegisterProtocol):
     @property
     def wordorder(self) -> Endianness:
         """The word order of the register."""
-        raise ValueError('Wordorder is not supported for Bits.')
+        return self._wordorder
 
     @wordorder.setter
     def wordorder(self, v: Endianness) -> None:
@@ -191,7 +197,7 @@ class Bytes(RegisterProtocol):
         """
         return ''.join([f'{b:08b}' for b in self._bytes])
 
-    def to_int(self, byteorder: Literal['little', 'big']='little') -> int:
+    def to_int(self, byteorder: Literal['little', 'big']='big') -> int:
         """Return the byte register as an integer.
 
         Args:

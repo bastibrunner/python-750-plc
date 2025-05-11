@@ -3,7 +3,7 @@
 import logging
 from typing import ClassVar, Literal
 
-from .ModbusChannel import ModbusChannel
+from wg750xxx.modbus.ModbusChannel import ModbusChannel
 
 log = logging.getLogger(__name__)
 ModbusChannelType = Literal['coil', 'discrete', 'input', 'holding']

@@ -3,8 +3,8 @@
 from collections.abc import Iterator
 from typing import overload
 
-from .modules.IOType import IOType
-from .modules.WagoModule import WagoModule
+from wg750xxx.modules.IOType import IOType
+from wg750xxx.modules.WagoModule import WagoModule
 
 
 class ModulesList:

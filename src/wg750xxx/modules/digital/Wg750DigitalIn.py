@@ -2,9 +2,8 @@
 
 from typing import ClassVar
 
+from wg750xxx.modules.digital.DigitalInChannel import DigitalInChannel
 from wg750xxx.modules.WagoModule import WagoModule
-
-from .DigitalInChannel import DigitalInChannel
 
 
 class Wg750DigitalIn(WagoModule):

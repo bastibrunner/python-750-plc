@@ -3,11 +3,10 @@
 from typing import ClassVar
 
 from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.analog.Int16InChannel import Int16InChannel
 from wg750xxx.modules.IOType import IOType
 from wg750xxx.modules.ModuleSpec import ModuleSpec
 from wg750xxx.modules.WagoModule import WagoModule
-
-from .Int16InChannel import Int16InChannel
 
 
 class Wg750AnalogIn4Ch(WagoModule):

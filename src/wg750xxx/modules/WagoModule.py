@@ -8,14 +8,13 @@ from typing import ClassVar, Self, overload
 from wg750xxx.modbus.ModbusChannel import ModbusChannel
 from wg750xxx.modbus.ModbusConnection import ModbusConnection
 from wg750xxx.modbus.types import AddressDict, ModbusChannelType
-
-from .ChannelConfig import ChannelConfig
-from .constants import DEFAULT_SCAN_INTERVAL
-from .ModuleConfig import ModuleConfig
-from .ModuleIdentifier import ModuleIdentifier
-from .ModuleSpec import ModuleSpec
-from .WagoChannel import WagoChannel
-from .WagoModuleError import WagoModuleError
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
+from wg750xxx.modules.ModuleConfig import ModuleConfig
+from wg750xxx.modules.ModuleIdentifier import ModuleIdentifier
+from wg750xxx.modules.ModuleSpec import ModuleSpec
+from wg750xxx.modules.WagoChannel import WagoChannel
+from wg750xxx.modules.WagoModuleError import WagoModuleError
 
 log = logging.getLogger(__name__)
 

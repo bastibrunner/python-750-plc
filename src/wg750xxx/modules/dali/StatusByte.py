@@ -1,14 +1,11 @@
 """Implementation of StatusByte."""
 
 from wg750xxx.modbus.Words import Words
-
-from .exceptions import (
-    DaliActorError,
-    DaliBusError,
-    DaliError,
-    DaliFrameError,
-    DaliGenError,
-)
+from wg750xxx.modules.dali.DaliActorError import DaliActorError
+from wg750xxx.modules.dali.DaliBusError import DaliBusError
+from wg750xxx.modules.dali.DaliError import DaliError
+from wg750xxx.modules.dali.DaliFrameError import DaliFrameError
+from wg750xxx.modules.dali.DaliGenError import DaliGenError
 
 
 class StatusByte:

@@ -7,9 +7,9 @@ import re
 
 import pytest
 
-from src.wg750xxx.modules.counter.Wg750Counter import Wg750Counter
-from src.wg750xxx.PLCHub import PLCHub
 from tests.mock.MockModbusTcpClient import MockModbusTcpClient
+from wg750xxx.modules.counter.Wg750Counter import Wg750Counter
+from wg750xxx.PLCHub import PLCHub
 
 logger = logging.getLogger(__name__)
 

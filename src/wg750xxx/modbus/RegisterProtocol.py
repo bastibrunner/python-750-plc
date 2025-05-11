@@ -1,10 +1,6 @@
 """Protocol for Modbus register-like classes (Bits, Bytes, Words, Registers)."""
 from typing import Any, Literal, Protocol, TypeVar, runtime_checkable
 
-from .Bits import Bits
-from .Bytes import Bytes
-from .Words import Words
-
 T = TypeVar('T', bound='RegisterProtocol')
 Endianness = Literal['big', 'little']
 @runtime_checkable
@@ -48,13 +44,15 @@ class RegisterProtocol(Protocol):
         """Convert a list of bits to a bits object."""
         if bit_list is None:
             bit_list = []
+        from .Bits import Bits  # pylint: disable=import-outside-toplevel
         return Bits(bit_list)
 
     @classmethod
-    def _to_bytes(cls, byte_list: list[int] | None = None) -> Bytes:
+    def _to_bytes(cls, byte_list: list[int] | None = None) -> Any:
         """Convert a list of bytes to a bytes object."""
         if byte_list is None:
             byte_list = []
+        from .Bytes import Bytes  # pylint: disable=import-outside-toplevel
         return Bytes(byte_list)
 
     @classmethod
@@ -62,4 +60,5 @@ class RegisterProtocol(Protocol):
         """Convert a list of words to a words object."""
         if word_list is None:
             word_list = []
+        from .Words import Words  # pylint: disable=import-outside-toplevel
         return Words(word_list)

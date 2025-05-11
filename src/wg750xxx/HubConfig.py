@@ -2,8 +2,8 @@
 
 from pydantic import BaseModel, Field
 
-from .modules.constants import DEFAULT_SCAN_INTERVAL
-from .modules.ModuleConfig import ModuleConfig
+from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
+from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 
 class HubConfig(BaseModel):

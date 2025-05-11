@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 
 from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
-
-from .IOType import IOType
+from wg750xxx.modules.IOType import IOType
 
 
 @dataclass

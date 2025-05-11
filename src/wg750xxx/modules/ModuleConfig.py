@@ -2,8 +2,8 @@
 
 from pydantic import BaseModel, Field
 
-from .ChannelConfig import ChannelConfig
-from .constants import DEFAULT_SCAN_INTERVAL
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
 
 
 class ModuleConfig(BaseModel):

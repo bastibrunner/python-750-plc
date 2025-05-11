@@ -1,9 +1,8 @@
 """Implementation of DaliOutputMessage."""
 
 from wg750xxx.modbus.Words import Words
-
-from .ControlByte import ControlByte
-from .DaliInputMessage import DaliInputMessage
+from wg750xxx.modules.dali.ControlByte import ControlByte
+from wg750xxx.modules.dali.DaliInputMessage import DaliInputMessage
 
 
 class DaliOutputMessage:

@@ -5,7 +5,7 @@ This module provides utility functions for bit manipulation, value range checkin
 
 from collections.abc import Generator
 
-from .DaliInputMessage import DaliInputMessage
+from wg750xxx.modules.dali.DaliInputMessage import DaliInputMessage
 
 
 def iterate_bits(byte: int) -> Generator[tuple[bool, int]]:

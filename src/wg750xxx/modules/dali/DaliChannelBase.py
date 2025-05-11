@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from .dali_communication import DaliCommunicationRegister, DaliOutputMessage
-from .WagoModuleError import WagoModuleError
+from wg750xxx.modules.dali.DaliCommunicationRegister import DaliCommunicationRegister
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from wg750xxx.modules.WagoModuleError import WagoModuleError
 
 
 class DaliChannelBase:

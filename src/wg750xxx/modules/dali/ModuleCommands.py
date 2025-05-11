@@ -2,7 +2,8 @@
 
 import logging
 
-from .dali_communication import DaliCommunicationRegister, DaliOutputMessage
+from wg750xxx.modules.dali.DaliCommunicationRegister import DaliCommunicationRegister
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
 
 log = logging.getLogger(__name__)
 

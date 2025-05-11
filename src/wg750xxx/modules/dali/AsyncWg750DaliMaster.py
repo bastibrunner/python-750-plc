@@ -3,14 +3,18 @@
 from logging import getLogger
 from typing import Any, ClassVar, cast
 
-from wg750xxx.modbus.types import AsyncModbusConnection, ModbusConnection
-from wg750xxx.modules.spec import IOType, ModbusChannelSpec, ModuleSpec
-
-from .channels import AsyncDaliChannel
-from .dali.DaliError import DaliError
-from .dali_communication import AsyncDaliCommunicationRegister
-from .WagoModule import WagoModule
-from .WagoModuleError import WagoModuleError
+from wg750xxx.modbus.AsyncModbusConnection import AsyncModbusConnection
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusConnection import ModbusConnection
+from wg750xxx.modules.dali.AsyncDaliChannel import AsyncDaliChannel
+from wg750xxx.modules.dali.AsyncDaliCommunicationRegister import (
+    AsyncDaliCommunicationRegister,
+)
+from wg750xxx.modules.dali.DaliError import DaliError
+from wg750xxx.modules.IOType import IOType
+from wg750xxx.modules.ModuleSpec import ModuleSpec
+from wg750xxx.modules.WagoModule import WagoModule
+from wg750xxx.modules.WagoModuleError import WagoModuleError
 
 _LOGGER = getLogger(__name__)
 
@@ -59,7 +63,7 @@ class AsyncWg750DaliMaster(WagoModule):
         self.groups: list[AsyncDaliChannel] = [AsyncDaliChannel(address, self.dali_communication_register) for address in range(64, 80)]
         self.all: AsyncDaliChannel = AsyncDaliChannel(63, self.dali_communication_register)
 
-    async def async_create_channels(self) -> None:
+    async def create_channels(self) -> None:
         """Asynchronously create and append DALI channels for a fixed address range."""
         if not self._initialized:
             return
@@ -95,6 +99,3 @@ class AsyncWg750DaliMaster(WagoModule):
         else:
             raise ValueError(f'Callback function has {code.co_argcount} arguments, expected 1 or 2')
 
-    def create_channels(self) -> None:
-        """Raise NotImplementedError for synchronous create_channels in async master."""
-        raise NotImplementedError('Use async_create_channels() for AsyncWg750DaliMaster.')

@@ -5,17 +5,20 @@ from functools import wraps
 import logging
 from threading import Thread
 import time
-from typing import Any, Literal, Optional, cast
+from typing import TYPE_CHECKING, Any, Literal, Optional, cast
 
 from pymodbus.client import ModbusTcpClient
 
-from .Bits import Bits
-from .constants import DEFAULT_SCAN_INTERVAL
-from .ModbusChannel import ModbusChannel
-from .ModbusChannelSpec import ModbusChannelSpec
-from .ModbusCommunicationError import ModbusCommunicationError
-from .ModbusState import ModbusState
-from .Words import Words
+from wg750xxx.modbus.Bits import Bits
+from wg750xxx.modbus.constants import DEFAULT_SCAN_INTERVAL
+
+if TYPE_CHECKING:
+    from wg750xxx.modbus.ModbusChannel import ModbusChannel
+
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.ModbusCommunicationError import ModbusCommunicationError
+from wg750xxx.modbus.ModbusState import ModbusState
+from wg750xxx.modbus.Words import Words
 
 log = logging.getLogger(__name__)
 ModbusChannelType = Literal['coil', 'discrete', 'input', 'holding']
@@ -498,7 +501,7 @@ class ModbusConnection:
         self.modbus_tcp_client.write_registers(address, registers.value.tolist())
         self._update_holding_state()
 
-    def register_channel_callback(self, modbus_channel: ModbusChannel, object: object) -> None:
+    def register_channel_callback(self, modbus_channel: 'ModbusChannel', object: object) -> None:
         """Register a callback for a channel.
 
         Args:
@@ -513,7 +516,7 @@ class ModbusConnection:
             self._channel_registry[modbus_channel.channel_type][modbus_channel.address] = []
         self._channel_registry[modbus_channel.channel_type][modbus_channel.address].append(object)
 
-    def unregister_channel_callback(self, modbus_channel: ModbusChannel, object: Any) -> None:
+    def unregister_channel_callback(self, modbus_channel: 'ModbusChannel', object: Any) -> None:
         """Unregister a callback for a channel.
 
         Args:

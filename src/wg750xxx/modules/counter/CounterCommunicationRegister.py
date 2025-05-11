@@ -4,9 +4,8 @@ from wg750xxx.modbus.constants import Register
 from wg750xxx.modbus.ModbusConnection import ModbusConnection
 from wg750xxx.modbus.types import AddressDict
 from wg750xxx.modbus.Words import Words
-
-from .CounterControlByte import CounterControlByte
-from .CounterStatusByte import CounterStatusByte
+from wg750xxx.modules.counter.CounterControlByte import CounterControlByte
+from wg750xxx.modules.counter.CounterStatusByte import CounterStatusByte
 
 
 class CounterCommunicationRegister:

@@ -1,6 +1,6 @@
 """Implementation of DaliChannelStatus."""
 
-from .dali.DaliChannelBase import DaliChannelBase
+from wg750xxx.modules.dali.DaliChannelBase import DaliChannelBase
 
 
 class DaliChannelStatus(DaliChannelBase):

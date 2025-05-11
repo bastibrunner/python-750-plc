@@ -4,7 +4,8 @@ import logging
 
 from pymodbus.pdu import ModbusPDU
 
-from .mock_modbus_tcp_client import MockModbusPDU, MockModbusTcpClient
+from .MockModbusPDU import MockModbusPDU
+from .MockModbusTcpClient import MockModbusTcpClient
 
 log = logging.getLogger(__name__)
 

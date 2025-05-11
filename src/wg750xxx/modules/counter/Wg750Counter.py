@@ -3,13 +3,14 @@
 from typing import ClassVar
 
 from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.counter.Counter32BitChannel import Counter32BitChannel
+from wg750xxx.modules.counter.CounterCommunicationRegister import (
+    CounterCommunicationRegister,
+)
 from wg750xxx.modules.IOType import IOType
 from wg750xxx.modules.ModuleSpec import ModuleSpec
 from wg750xxx.modules.WagoModule import WagoModule
 from wg750xxx.modules.WagoModuleError import WagoModuleError
-
-from .Counter32BitChannel import Counter32BitChannel
-from .CounterCommunicationRegister import CounterCommunicationRegister
 
 
 class Wg750Counter(WagoModule):

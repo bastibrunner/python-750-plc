@@ -5,12 +5,12 @@ from typing import Any
 
 from pymodbus.client import AsyncModbusTcpClient
 
-from .HubConfig import HubConfig
-from .modbus.AsyncModbusConnection import AsyncModbusConnection
-from .modbus.ModbusChannelSpec import ModbusChannelSpec
-from .modbus.types import AddressDict
-from .modules.dali.AsyncWg750DaliMaster import AsyncWg750DaliMaster
-from .modules.ModuleConfig import ModuleConfig
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modbus.AsyncModbusConnection import AsyncModbusConnection
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modbus.types import AddressDict
+from wg750xxx.modules.dali.AsyncWg750DaliMaster import AsyncWg750DaliMaster
+from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 
 class AsyncPLCHub:
@@ -109,7 +109,7 @@ class AsyncPLCHub:
         if self.connection is None:
             raise ValueError('Connection is not initialized')
         dali_module = AsyncWg750DaliMaster(index=0, modbus_connection=self.connection, modbus_address=AddressDict(self._next_address))
-        await dali_module.async_create_channels()
+        await dali_module.create_channels()
         self.modules.append(dali_module)
 
     def __str__(self) -> str:

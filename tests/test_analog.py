@@ -5,7 +5,6 @@ import logging
 from random import randint
 import re
 
-from src.wg750xxx.PLCHub import PLCHub
 from tests.mock.MockModbusTcpClient import MockModbusTcpClient
 from wg750xxx.modules.analog.Wg750AnalogIn1Ch import Wg750AnalogIn1Ch
 from wg750xxx.modules.analog.Wg750AnalogIn2Ch import Wg750AnalogIn2Ch
@@ -13,6 +12,7 @@ from wg750xxx.modules.analog.Wg750AnalogIn4Ch import Wg750AnalogIn4Ch
 from wg750xxx.modules.analog.Wg750AnalogIn8Ch import Wg750AnalogIn8Ch
 from wg750xxx.modules.analog.Wg750AnalogOut2Ch import Wg750AnalogOut2Ch
 from wg750xxx.modules.analog.Wg750AnalogOut4Ch import Wg750AnalogOut4Ch
+from wg750xxx.PLCHub import PLCHub
 
 logger = logging.getLogger(__name__)
 

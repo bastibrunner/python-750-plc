@@ -2,7 +2,8 @@
 
 from typing import LiteralString, Self
 
-from .spec import IOType, ModbusChannelSpec
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.IOType import IOType
 
 
 class ModuleIdentifier(int):

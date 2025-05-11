@@ -1,6 +1,6 @@
 """Implementation of DaliFrameError."""
 
-from .dali.DaliError import DaliError
+from wg750xxx.modules.dali.DaliError import DaliError
 
 
 class DaliFrameError(DaliError):

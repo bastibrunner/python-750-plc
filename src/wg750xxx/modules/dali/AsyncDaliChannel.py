@@ -4,9 +4,10 @@ from typing import Optional
 
 from wg750xxx.modules.ChannelConfig import ChannelConfig
 from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
-
-from .AsyncDaliCommunicationRegister import AsyncDaliCommunicationRegister
-from .DaliChannel import DaliChannel
+from wg750xxx.modules.dali.AsyncDaliCommunicationRegister import (
+    AsyncDaliCommunicationRegister,
+)
+from wg750xxx.modules.dali.DaliChannel import DaliChannel
 
 
 class AsyncDaliChannel(DaliChannel):

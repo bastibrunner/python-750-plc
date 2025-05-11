@@ -1,8 +1,11 @@
 """Wago 750 PLC."""
 
-from .modules import WagoChannel, WagoModule
-from .settings import ChannelConfig, HubConfig, ModuleConfig
-from .wg750xxx import PLCHub
+from .HubConfig import HubConfig
+from .modules.ChannelConfig import ChannelConfig
+from .modules.ModuleConfig import ModuleConfig
+from .modules.WagoChannel import WagoChannel
+from .modules.WagoModule import WagoModule
+from .PLCHub import PLCHub
 
 __all__ = [
     "ChannelConfig",

@@ -1,6 +1,6 @@
 """Implementation of DaliActorError."""
 
-from .dali.DaliError import DaliError
+from wg750xxx.modules.dali.DaliError import DaliError
 
 
 class DaliActorError(DaliError):

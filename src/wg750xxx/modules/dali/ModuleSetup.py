@@ -1,9 +1,9 @@
 """Implementation of ModuleSetup."""
 
-from .DaliInputMessage import DaliInputMessage
-from .DaliOutputMessage import DaliOutputMessage
-from .helpers import dali_response_to_channel_list
-from .ModuleBase import ModuleBase
+from wg750xxx.modules.dali.DaliInputMessage import DaliInputMessage
+from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
+from wg750xxx.modules.dali.helpers import dali_response_to_channel_list
+from wg750xxx.modules.dali.ModuleBase import ModuleBase
 
 
 class ModuleSetup(ModuleBase):

@@ -4,16 +4,17 @@ from collections.abc import Callable
 from logging import getLogger
 from typing import Any, ClassVar, cast
 
-from wg750xxx.modules.spec import IOType, ModbusChannelSpec, ModuleSpec
-
-from .channels import DaliChannel
-from .dali.DaliError import DaliError
-from .dali.ModuleCommands import ModuleCommands
-from .dali.ModuleSetup import ModuleSetup
-from .dali.ModuleStatus import ModuleStatus
-from .dali_communication import DaliCommunicationRegister
-from .WagoModule import WagoModule
-from .WagoModuleError import WagoModuleError
+from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.dali.DaliChannel import DaliChannel
+from wg750xxx.modules.dali.DaliCommunicationRegister import DaliCommunicationRegister
+from wg750xxx.modules.dali.DaliError import DaliError
+from wg750xxx.modules.dali.ModuleCommands import ModuleCommands
+from wg750xxx.modules.dali.ModuleSetup import ModuleSetup
+from wg750xxx.modules.dali.ModuleStatus import ModuleStatus
+from wg750xxx.modules.IOType import IOType
+from wg750xxx.modules.ModuleSpec import ModuleSpec
+from wg750xxx.modules.WagoModule import WagoModule
+from wg750xxx.modules.WagoModuleError import WagoModuleError
 
 _LOGGER = getLogger(__name__)
 
@@ -156,8 +157,8 @@ class Wg750DaliMaster(WagoModule):
         if code is None or not hasattr(code, 'co_argcount'):
             self._on_change_callback(new_value, self)
         elif code.co_argcount == 1:
-            self._on_change_callback(new_value)
+            self._on_change_callback(new_value) # type: ignore(arg-type)
         elif code.co_argcount == 2:
-            self._on_change_callback(new_value, self)
+            self._on_change_callback(new_value, self) # type: ignore(arg-type)
         else:
             raise ValueError(f'Callback function has {code.co_argcount} arguments, expected 1 or 2')
