@@ -362,6 +362,8 @@ class ModbusConnection:
             address = address + 0x0200
         if width is None:
             width = (self.bits_in_state["holding"] // 16 + 0x0200) - address
+        if width == 0:
+            return
         registers = Words(
             self.modbus_tcp_client.read_holding_registers(
                 address, count=width
@@ -393,6 +395,8 @@ class ModbusConnection:
             address = address + 0x0000
         if width is None:
             width = (self.bits_in_state["discrete"] + 0x0000) - address
+        if width == 0:
+            return
         bits = Bits(
             self.modbus_tcp_client.read_discrete_inputs(address, count=width).bits,
             size=width,
@@ -423,6 +427,8 @@ class ModbusConnection:
             address = address + 0x0200
         if width is None:
             width = (self.bits_in_state["coil"] + 0x0200) - address
+        if width == 0:
+            return
         bits = Bits(
             self.modbus_tcp_client.read_coils(address, count=width).bits, size=width
         )
