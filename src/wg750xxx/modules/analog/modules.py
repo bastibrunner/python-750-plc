@@ -110,7 +110,7 @@ class Wg750AnalogIn4Ch(WagoModule):
     """4-Kanal Analogeingangsmodul."""
 
     description: str = "4-Kanal Analogeingangsmodul"
-    aliases: ClassVar[list[str]] = ["450", "453", "455", "457", "459", "460", "468"]
+    aliases: ClassVar[list[str]] = ["450", "453", "455", "457", "459", "460", "468", "471"]
     display_name: ClassVar[str] = "AI4"
     spec: ModuleSpec = ModuleSpec(
         io_type=IOType(input=True), modbus_channels=ModbusChannelSpec(input=4)

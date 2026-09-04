@@ -10,7 +10,7 @@ class Wg750FeldbuskopplerEthernet(WagoModule):
     """Feldbuskoppler Ethernet."""
 
     description: str = "Feldbuskoppler Ethernet"
-    aliases: ClassVar[list[str]] = ["352"]
+    aliases: ClassVar[list[str]] = ["352", "362"]
     display_name: ClassVar[str] = "750-352"
     spec: ModuleSpec = ModuleSpec(
         io_type=IOType(digital=False, output=False), modbus_channels=ModbusChannelSpec()
