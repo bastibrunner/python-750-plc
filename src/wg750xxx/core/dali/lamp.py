@@ -32,11 +32,11 @@ class Dimmable(ABC):
 
     async def set_level(self, value: int) -> None:
         """Set the brightness from 0 (off) to 254; lamps limit it to their own range."""
-        await self._switch(level(self.address, value), value)
+        await self._switch(level(self.address, value), lambda _: value)
 
     async def turn_off(self) -> None:
         """Switch off without fading."""
-        await self._switch(command(self.address, Command.OFF), 0, fades=False)
+        await self._switch(command(self.address, Command.OFF), lambda _: 0, fades=False)
 
     async def recall_max_level(self) -> None:
         """Switch to the highest brightness without fading."""
@@ -70,16 +70,23 @@ class Dimmable(ABC):
         """Become one step brighter; switches on at the lowest brightness."""
         await self._switch(command(self.address, Command.ON_AND_STEP_UP), fades=False)
 
-    async def _switch(self, request: Request, expected: int | None = None, *, fades: bool = True) -> None:
+    async def recall_scene(self, number: int) -> None:
+        """Switch to a scene; lamps that are not part of it keep their brightness."""
+        request = command(self.address, Command.GO_TO_SCENE, number)
+        # Lamps whose settings have not been read yet may be part of the scene
+        lamps = [lamp for lamp in self.lamps if lamp.scene_levels.get(number, 0) is not None]
+        await self._switch(request, lambda lamp: lamp.scene_levels.get(number), lamps=lamps)
+
+    async def _switch(self, request: Request, expected: Callable[['Lamp'], int | None] | None = None, *, fades: bool = True, lamps: Iterable['Lamp'] | None = None) -> None:
         """Send a request, assume the expected brightness and have it checked."""
-        changes = [(lamp, lamp.begin_change()) for lamp in self.lamps]
+        changes = [(lamp, lamp.begin_change()) for lamp in (self.lamps if lamps is None else lamps)]
         sent = False
         try:
             await self._bus.send(request)
             sent = True
         finally:
             for lamp, change in changes:
-                lamp.end_change(change, expected if sent else None, fades=fades)
+                lamp.end_change(change, expected(lamp) if sent and expected else None, fades=fades)
 
 
 class Lamp(Channel, Dimmable):
@@ -91,7 +98,7 @@ class Lamp(Channel, Dimmable):
     channel_type = 'Dali'
     defaults: ClassVar[dict[str, str]] = {'platform': 'light', 'device_class': 'brightness', 'icon': 'mdi:brightness', 'value_template': '{{ value | int }}'}
 
-    def __init__(self, *args: Any, bus: DaliBus, check: CheckFunction, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, bus: DaliBus, check: CheckFunction, changed: Callable[[], None], **kwargs: Any) -> None:
         """Create the lamp; its number is the index in the configuration."""
         self._level: int | None = None
         super().__init__(*args, **kwargs)
@@ -100,8 +107,12 @@ class Lamp(Channel, Dimmable):
         self.address = Address.lamp(self.number)
         # Seconds between the old and the new brightness
         self.fade_time = 0.0
+        # Settings read from the lamp; scenes that have not been read yet are missing
+        self.groups: frozenset[int] = frozenset()
+        self.scene_levels: dict[int, int | None] = {}
         self._bus = bus
         self._check = check
+        self._changed = changed
         self._last_on: int | None = None
         self._change = 0
         self._available = False
@@ -187,6 +198,12 @@ class Lamp(Channel, Dimmable):
         if value:
             self._last_on = value
         self.refresh()
+        self._changed()
+
+    def update_groups(self, groups: frozenset[int]) -> None:
+        """Store the groups the lamp belongs to."""
+        self.groups = groups
+        self._changed()
 
     def update_status(self, *, available: bool | None = None, lamp_failure: bool | None = None, ballast_failure: bool | None = None) -> None:
         """Store what is given and report a change."""
@@ -208,18 +225,3 @@ class Lamp(Channel, Dimmable):
     def __repr__(self) -> str:
         """Return name and number."""
         return f'<Lamp {self.name!r} {self.number}>'
-
-
-class AllLamps(Dimmable):
-    """All lamps of a module, switched at the same time."""
-
-    def __init__(self, address: Address, bus: DaliBus, lamps: dict[int, Lamp]) -> None:
-        """Create the broadcast address; lamps may be filled later."""
-        self.address = address
-        self._bus = bus
-        self._lamps = lamps
-
-    @property
-    def lamps(self) -> Iterable[Lamp]:
-        """All lamps."""
-        return self._lamps.values()

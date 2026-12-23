@@ -1,7 +1,8 @@
 """DALI master 750-641."""
 
 from .bus import DaliBus, Priority
-from .lamp import AllLamps, Dimmable, Lamp
+from .group import AllLamps, Group, LampSet, Scene
+from .lamp import Dimmable, Lamp
 from .module import DaliModule
 from .protocol import (
     BROADCAST,
@@ -24,10 +25,13 @@ __all__ = [
     "DaliBus",
     "DaliModule",
     "Dimmable",
+    "Group",
     "Lamp",
+    "LampSet",
     "Macro",
     "Priority",
     "Request",
+    "Scene",
     "command",
     "level",
     "macro",

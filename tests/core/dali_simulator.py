@@ -21,6 +21,7 @@ class Lamp:
     groups: set[int] = field(default_factory=set)
     scenes: list[int] = field(default_factory=lambda: [MASK] * 16)
     failure: bool = False
+    ignored_settings: int = 0  # number of coming changes the lamp misses
 
     def set_level(self, level: int) -> None:
         """Set the brightness within the limits."""
@@ -152,7 +153,9 @@ class DaliModule:
         """Change settings, with values from the data transfer register."""
         number = code & 15
         for lamp in lamps:
-            if code == 42:
+            if lamp.ignored_settings:
+                lamp.ignored_settings -= 1
+            elif code == 42:
                 lamp.max_level = self._dtr
             elif code == 43:
                 lamp.min_level = self._dtr

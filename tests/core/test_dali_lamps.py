@@ -274,6 +274,8 @@ async def test_missing_lamp_returns(
     dali: DaliModule, module: SimulatedModule, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Loss and return of a lamp are reported; it is not asked in vain meanwhile."""
+    # Reading them would find out about the missing lamp as well
+    await dali.wait_for_scenes()
     lamp = dali.lamps[5]
     states: list[bool] = []
     lamp.subscribe_status(lambda lamp: states.append(lamp.available))

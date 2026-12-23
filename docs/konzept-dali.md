@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 23.12.2026. Status: Teil 1 (Protokoll) und Teil 2 (Lampen) sind umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 23.12.2026. Status: Teil 1 bis 3 (Protokoll, Lampen, Gruppen und Szenen) sind umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
 
 ## Ziel
 
@@ -95,9 +95,16 @@ Der Hub sendet von sich aus nichts an das DALI-Modul, auch keine Abfragen. Erst 
 
 Home Assistant braucht zu jeder Lampe den aktuellen Zustand, auch nach Gruppen- und Szenenbefehlen.
 
-1. Beim Start werden Lampen, Helligkeiten und Dimmzeiten einmal gelesen, mit Teil 3 auch Gruppen und Szenen. Lampen aus der Konfiguration bleiben auch dann erhalten, wenn sie nicht antworten.
+1. Beim Start werden Lampen, Helligkeiten, Dimmzeiten und Gruppen einmal gelesen. Die Szenen folgen im Hintergrund, weil das 16 Abfragen pro Lampe braucht. `await dali.wait_for_scenes()` wartet darauf. Lampen aus der Konfiguration bleiben auch dann erhalten, wenn sie nicht antworten.
 2. Nach einem Befehl wird der erwartete Wert sofort gemeldet und nach der Dimmzeit durch eine Abfrage geprüft. Bei Gruppen und Szenen gilt das für alle betroffenen Lampen.
 3. Im Hintergrund fragt der Hub jede Sekunde ab, welche Lampen an sind. Dafür genügen zwei Abfragen für alle 64 Adressen. Genauso geht es einmal pro Minute für Lampenausfall und Vorschaltgeräte. Außerdem wird pro Sekunde reihum die Helligkeit einer Lampe gelesen.
+
+### Gruppen und Szenen speichern
+
+- Vor jeder Änderung wird gelesen, was in der Lampe steht. Geschrieben wird nur, was sich unterscheidet, um den Speicher der Vorschaltgeräte zu schonen.
+- Nach dem Schreiben wird nachgelesen und bis zu dreimal wiederholt. Damit fällt auch auf, wenn eine Lampe eine Einstellung verpasst hat.
+- Macht eine Lampe nicht mit, werden die übrigen trotzdem geändert. Der Fehler nennt die betroffenen Lampen.
+- Die Helligkeit einer Gruppe ist der Mittelwert der eingeschalteten Lampen.
 
 ## Vollständiger Funktionsumfang
 

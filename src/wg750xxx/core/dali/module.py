@@ -1,7 +1,9 @@
 """DALI master 750-641: finds the lamps and keeps track of their state."""
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
+import contextlib
 import logging
 
 from wg750xxx.core.exceptions import DaliError, DaliNoAnswerError, ModbusError
@@ -9,8 +11,10 @@ from wg750xxx.core.image import ProcessImage, Slot
 from wg750xxx.modules.ChannelConfig import ChannelConfig
 
 from .bus import DaliBus, ReadFunction, WriteFunction
-from .lamp import AllLamps, Lamp
-from .protocol import BROADCAST, LAMPS, MASK, Command, Macro, command, macro
+from .group import AllLamps, Editor, Group, Scene
+from .lamp import Lamp
+from .protocol import GROUPS, LAMPS, MASK, SCENES, Command, Macro, command, macro
+from .setup import LampSetup
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +25,7 @@ _BALLAST_FAILURE = (Macro.QUERY_BALLAST_FAILURE_0_31, Macro.QUERY_BALLAST_FAILUR
 
 
 class DaliModule:
-    """Lamps of a DALI master.
+    """Lamps, groups and scenes of a DALI master.
 
     Even queries are commands on the DALI bus and need the outputs of the module. Nothing is
     sent before start(), as only one program at a time may control the module.
@@ -38,7 +42,14 @@ class DaliModule:
         self.slot = slot
         self.bus = DaliBus(image, slot, output, read, write)
         self.lamps: dict[int, Lamp] = {}
-        self.all = AllLamps(BROADCAST, self.bus, self.lamps)
+        self.all = AllLamps(self.bus, self.lamps)
+        self._setup = LampSetup(self.bus)
+        editor = Editor(self.lamps, self._setup, asyncio.Lock())
+        self.groups = [Group(number, self.bus, editor) for number in range(GROUPS)]
+        self.scenes = [Scene(number, self.all, editor, self._read_present_level) for number in range(SCENES)]
+        # Scenes still to be read, which takes several seconds
+        self._unread: deque[tuple[Lamp, int]] = deque()
+        self._scenes_known = asyncio.Event()
         self._image = image
         self._write = write
         self._module_id = module_id
@@ -66,17 +77,34 @@ class DaliModule:
             for number in sorted(present | self._configs.keys()):
                 self.lamps[number] = self._create_lamp(number)
             for number in sorted(present):
-                await self._read_fade_time(self.lamps[number])
-                await self._read_level(self.lamps[number])
+                await self._read_lamp(self.lamps[number])
             await self._read_failures()
         except BaseException:
             self.lamps.clear()
+            self._unread.clear()
             await self.bus.stop()
             self._started = False
             raise
         if self.on_lamps_found is not None:
             self.on_lamps_found(list(self.lamps.values()))
         self._task = asyncio.create_task(self._track(), name=f'wg750xxx DALI lamps {self.slot.address}')
+
+    async def wait_for_scenes(self) -> None:
+        """Wait until the scenes of all lamps are known; they are read after start()."""
+        if self._task is not None:
+            await self._scenes_known.wait()
+        if self._task is None:
+            raise RuntimeError('DALI module is not running')
+
+    @property
+    def free_groups(self) -> list[int]:
+        """Groups without members, as far as the lamps answer."""
+        return [group.number for group in self.groups if not group.lamps]
+
+    @property
+    def free_scenes(self) -> list[int]:
+        """Scenes without lamps, as far as the lamps answer. Complete after wait_for_scenes()."""
+        return [scene.number for scene in self.scenes if not scene.levels]
 
     def refresh(self) -> None:
         """React to changed inputs. Called by the hub."""
@@ -98,6 +126,8 @@ class DaliModule:
             self._task.cancel()
             await asyncio.wait({self._task})
             self._task = None
+        # Nobody should wait forever
+        self._scenes_known.set()
 
     def _create_lamp(self, number: int) -> Lamp:
         """Create a lamp with its configuration or defaults."""
@@ -106,7 +136,12 @@ class DaliModule:
         if 'update_interval' not in config.model_fields_set:
             update['update_interval'] = Lamp.default_update_interval
         update |= {key: value for key, value in Lamp.defaults.items() if getattr(config, key) is None}
-        return Lamp(self._image, self.slot, config.model_copy(update=update), self._write, bus=self.bus, check=self._schedule_check)
+        return Lamp(self._image, self.slot, config.model_copy(update=update), self._write, bus=self.bus, check=self._schedule_check, changed=self._refresh_sets)
+
+    def _refresh_sets(self) -> None:
+        """Have changes reported for everything a lamp may belong to."""
+        for lamps in (self.all, *self.groups):
+            lamps.refresh()
 
     def _schedule_check(self, lamp: Lamp, delay: float) -> None:
         """Have the brightness of a lamp read after some seconds."""
@@ -118,9 +153,14 @@ class DaliModule:
         loop = asyncio.get_running_loop()
         next_poll = loop.time() + self.POLL_INTERVAL
         next_status = loop.time() + self.STATUS_INTERVAL
+        failed = False
         while True:
             self._wake.clear()
+            if not self._unread:
+                self._scenes_known.set()
             delay = min([next_poll, *self._checks.values()]) - loop.time()
+            if self._unread and not failed:
+                delay = 0
             if delay > 0:
                 try:
                     async with asyncio.timeout(delay):
@@ -130,6 +170,7 @@ class DaliModule:
                 else:
                     continue
             try:
+                failed = True
                 await self._read_due_levels(loop.time())
                 if loop.time() >= next_poll:
                     next_poll = loop.time() + self.POLL_INTERVAL
@@ -138,6 +179,8 @@ class DaliModule:
                     next_status = loop.time() + self.STATUS_INTERVAL
                     await self._find_returned_lamps()
                     await self._read_failures()
+                await self._read_next_scene()
+                failed = False
             except (DaliError, ModbusError) as e:
                 log.debug('State of the DALI lamps could not be read: %s', e)
             except Exception:
@@ -167,8 +210,7 @@ class DaliModule:
         missing = {number: lamp for number, lamp in self.lamps.items() if not lamp.available}
         if missing:
             for number in sorted(await self._query_lamps(_PRESENT, missing) & missing.keys()):
-                await self._read_fade_time(missing[number])
-                await self._read_level(missing[number])
+                await self._read_lamp(missing[number])
 
     async def _read_failures(self) -> None:
         """Read which lamps and ballasts are defective."""
@@ -185,6 +227,34 @@ class DaliModule:
                 answer = await self.bus.query(macro(code))
                 found.update(first + bit for bit in answer.bits)
         return found
+
+    async def _read_lamp(self, lamp: Lamp) -> None:
+        """Read the state and the settings of a lamp; its scenes follow later."""
+        await self._read_fade_time(lamp)
+        await self._read_level(lamp)
+        if not lamp.available:
+            return
+        with contextlib.suppress(DaliNoAnswerError):
+            await self._setup.read_groups(lamp)
+            self._scenes_known.clear()
+            lamp.scene_levels.clear()
+            self._unread.extend((lamp, scene) for scene in range(SCENES))
+
+    async def _read_next_scene(self) -> None:
+        """Read one of the scenes not known yet."""
+        if not self._unread:
+            return
+        lamp, scene = self._unread[0]
+        # Lamps that do not answer are read again when they are back
+        if lamp.available and scene not in lamp.scene_levels:
+            with contextlib.suppress(DaliNoAnswerError):
+                await self._setup.read_scene(lamp, scene)
+        self._unread.popleft()
+
+    async def _read_present_level(self, lamp: Lamp) -> None:
+        """Read the brightness, unless the lamp may still be fading to a known one."""
+        if lamp.number not in self._checks:
+            await self._read_level(lamp)
 
     async def _read_level(self, lamp: Lamp) -> None:
         """Read the brightness, unless it is changed in the meantime."""
