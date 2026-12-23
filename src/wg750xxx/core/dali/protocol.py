@@ -12,6 +12,9 @@ from typing import Self
 LAMPS = 64
 GROUPS = 16
 SCENES = 16
+MAX_LEVEL = 254
+# Means "no change" as brightness, "not part of the scene" or "unknown"
+MASK = 255
 
 
 @dataclass(frozen=True)
@@ -202,8 +205,7 @@ class Answer:
 
 def level(address: Address, value: int) -> Request:
     """Set the brightness."""
-    # 255 means "no change" on the bus
-    _check_range('Level', value, 255)
+    _check_range('Level', value, MAX_LEVEL + 1)
     return Request((value, address.byte, 0, 0, 0), sets_level_of=address)
 
 

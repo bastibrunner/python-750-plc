@@ -119,11 +119,12 @@ class DaliBus:
     def refresh(self) -> None:
         """Fetch a message the module sends on its own. Called by the hub when the inputs change."""
         control = self._image.get(self._control_slot)[0]
-        if self._current is None and (self._image.get(self.slot)[0] ^ control) & _RECEIVE:
+        if self._task is not None and self._current is None and (self._image.get(self.slot)[0] ^ control) & _RECEIVE:
             self._wake.set()
 
     def start(self) -> None:
-        """Accept requests. Called by the hub."""
+        """Accept requests; messages of the module are confirmed from now on."""
+        self._finishing = False
         self._task = asyncio.create_task(self._run(), name=f'wg750xxx DALI {self.slot.address}')
 
     async def finish(self) -> None:

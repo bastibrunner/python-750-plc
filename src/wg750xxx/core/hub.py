@@ -15,7 +15,7 @@ from .button import ButtonInput
 from .channel import Channel
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
 from .counter import Counter
-from .dali import DaliBus
+from .dali import DaliModule
 from .exceptions import DiscoveryError, ModbusError
 from .image import Area, ProcessImage, Slot
 from .module import Module, ModuleType, assign_slots
@@ -54,8 +54,8 @@ class _Listener(Protocol):
 class Hub:
     """Connection to a controller.
 
-    The hub never writes on its own, only when a channel is written. Use it as an async
-    context manager or call start() and stop().
+    The hub never writes on its own, only when a channel is written or a DALI module is
+    started. Use it as an async context manager or call start() and stop().
     """
 
     def __init__(self, config: HubConfig) -> None:
@@ -63,8 +63,8 @@ class Hub:
         if config.update_interval < 1:
             raise ValueError('update_interval must be at least 1 ms')
         self.modules: list[Module] = []
-        # One for every DALI module, in bus order
-        self.dali: list[DaliBus] = []
+        # In bus order; their lamps are only found and controlled after their start()
+        self.dali: list[DaliModule] = []
         self._config = config
         self._client = ModbusClient(config.host, config.port)
         self._image = ProcessImage({})
@@ -85,7 +85,7 @@ class Hub:
     @property
     def config(self) -> HubConfig:
         """Configuration with all modules and channels found."""
-        modules = [module.config.model_copy(update={'channels': [channel.config for channel in module.channels]}) for module in self.modules]
+        modules = [module.config.model_copy(update={'channels': [channel.config for channel in module.channels] or module.config.channels or []}) for module in self.modules]
         return self._config.model_copy(update={'modules': modules}, deep=True)
 
     @property
@@ -117,7 +117,7 @@ class Hub:
                 for area in Area:
                     await self._read_area(area)
                 self.modules = self._create_modules(types)
-                self.dali = [DaliBus(self._image, module.slots[Area.INPUT], module.slots[Area.HOLDING], self._read, self._write) for module in self.modules if module.type.is_dali]
+                self.dali = [self._create_dali(module) for module in self.modules if module.type.is_dali]
                 listeners: list[_Listener] = [*self.channels, *self.dali]
                 self._listeners = {(listener.slot.area, listener.slot.address + i): listener for listener in listeners for i in range(listener.slot.length)}
         except BaseException:
@@ -129,8 +129,6 @@ class Hub:
             log.warning('Buttons are polled every %d ms only, short presses can be missed; use an update_interval of 100 ms or less', self._config.update_interval)
         self._available = True
         self._task = asyncio.create_task(self._poll(), name='wg750xxx poll')
-        for bus in self.dali:
-            bus.start()
 
     async def stop(self) -> None:
         """Complete running commands, stop polling and close the connection."""
@@ -139,8 +137,8 @@ class Hub:
                 async with asyncio.timeout(STOP_TIMEOUT):
                     for listener in set(self._listeners.values()):
                         await listener.finish()
-        for bus in self.dali:
-            await bus.stop()
+        for dali in self.dali:
+            await dali.stop()
         task, self._task = self._task, None
         if task is not None:
             task.cancel()
@@ -269,6 +267,12 @@ class Hub:
             module.channels = self._create_channels(module)
             modules.append(module)
         return modules
+
+    def _create_dali(self, module: Module) -> DaliModule:
+        """Create a DALI module, whose lamps become channels when they are found."""
+        dali = DaliModule(self._image, module.slots[Area.INPUT], module.slots[Area.HOLDING], self._read, self._write, module_id=module.id, configs=module.config.channels or [])
+        dali.on_lamps_found = module.channels.extend
+        return dali
 
     def _create_channels(self, module: Module) -> list[Channel]:
         """Create the channels of a module: one for a counter, otherwise one for every bit or word."""

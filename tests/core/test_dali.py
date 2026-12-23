@@ -57,12 +57,13 @@ async def hub(plc: WagoSimulator, module: DaliModule) -> AsyncGenerator[Hub]:
 
 
 @pytest.fixture
-def bus(hub: Hub, monkeypatch: pytest.MonkeyPatch) -> DaliBus:
+async def bus(hub: Hub, monkeypatch: pytest.MonkeyPatch) -> DaliBus:
     """Return the DALI bus with short waiting times."""
     monkeypatch.setattr(DaliBus, "ANSWER_TIMEOUT", 0.05)
     monkeypatch.setattr(DaliBus, "BUSY_TIMEOUT", 0.2)
-    (bus,) = hub.dali
-    return bus
+    (dali,) = hub.dali
+    dali.bus.start()
+    return dali.bus
 
 
 def test_encoding() -> None:
@@ -283,6 +284,8 @@ async def test_connection_lost(
     await plc.stop()
     results = await asyncio.gather(*tasks, return_exceptions=True)
     assert all(isinstance(result, ModbusError) for result in results)
+    # The hub may notice the loss later than the bus
+    await wait_for(lambda: not hub.available)
     await plc.start()
     await wait_for(lambda: hub.available and len(module.log) == 1)
     await bus.send(level(LAMP, 7))

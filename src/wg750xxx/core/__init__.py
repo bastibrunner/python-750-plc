@@ -5,7 +5,7 @@ from .channel import AnalogInput, AnalogOutput, Channel, DigitalInput, DigitalOu
 from .client import ModbusClient
 from .codec import INT16, UINT16, UINT32_LOW_FIRST, Codec, get_byte, set_byte
 from .counter import Counter
-from .dali import DaliBus
+from .dali import DaliBus, DaliModule, Lamp
 from .exceptions import (
     DaliError,
     DaliNoAnswerError,
@@ -33,12 +33,14 @@ __all__ = [
     "Counter",
     "DaliBus",
     "DaliError",
+    "DaliModule",
     "DaliNoAnswerError",
     "DaliTimeoutError",
     "DigitalInput",
     "DigitalOutput",
     "DiscoveryError",
     "Hub",
+    "Lamp",
     "ModbusClient",
     "ModbusConnectionError",
     "ModbusError",

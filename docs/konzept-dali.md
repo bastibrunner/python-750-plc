@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 23.12.2026. Status: Teil 1 (Protokoll) ist umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 23.12.2026. Status: Teil 1 (Protokoll) und Teil 2 (Lampen) sind umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
 
 ## Ziel
 
@@ -45,6 +45,7 @@ Hub und Client (vorhanden)
 
 ```python
 dali = hub.dali[0]
+await dali.start()                    # erst ab hier wird DALI benutzt
 
 lamp = dali.lamps[14]
 await lamp.set_level(180)             # 0 bis 254
@@ -90,11 +91,13 @@ Eine Grenze setzt das Modul selbst: Während es ein langes Makro ausführt, zum 
 
 ### Zustand der Lampen
 
+Der Hub sendet von sich aus nichts an das DALI-Modul, auch keine Abfragen. Erst `dali.start()` sucht die Lampen und verfolgt ihren Zustand. So kann der Hub neben OpenHAB laufen, solange OpenHAB noch das Licht steuert.
+
 Home Assistant braucht zu jeder Lampe den aktuellen Zustand, auch nach Gruppen- und Szenenbefehlen.
 
-1. Beim Start werden Lampen, Gruppen, Szenen und Helligkeiten einmal gelesen.
+1. Beim Start werden Lampen, Helligkeiten und Dimmzeiten einmal gelesen, mit Teil 3 auch Gruppen und Szenen. Lampen aus der Konfiguration bleiben auch dann erhalten, wenn sie nicht antworten.
 2. Nach einem Befehl wird der erwartete Wert sofort gemeldet und nach der Dimmzeit durch eine Abfrage geprüft. Bei Gruppen und Szenen gilt das für alle betroffenen Lampen.
-3. Im Hintergrund fragt der Hub regelmäßig ab, welche Lampen an sind. Dafür genügen zwei Abfragen für alle 64 Adressen. Genauso geht es für Lampenausfall und Vorschaltgeräte. Einzelne Helligkeiten werden langsam reihum aufgefrischt.
+3. Im Hintergrund fragt der Hub jede Sekunde ab, welche Lampen an sind. Dafür genügen zwei Abfragen für alle 64 Adressen. Genauso geht es einmal pro Minute für Lampenausfall und Vorschaltgeräte. Außerdem wird pro Sekunde reihum die Helligkeit einer Lampe gelesen.
 
 ## Vollständiger Funktionsumfang
 
