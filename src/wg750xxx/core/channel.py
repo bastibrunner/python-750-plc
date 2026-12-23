@@ -115,9 +115,14 @@ class DigitalInput(Channel):
     defaults: ClassVar[dict[str, str]] = {'platform': 'binary_sensor', 'device_class': 'binary_sensor', 'icon': 'mdi:binary', 'value_template': '{{ value | bool }}'}
 
     @property
+    def state(self) -> bool:
+        """Last known state; `inverted` in the configuration swaps it."""
+        return bool(self._image.get(self.slot)[0]) != self.config.inverted
+
+    @property
     def value(self) -> bool:
         """Last known state."""
-        return bool(self._image.get(self.slot)[0])
+        return self.state
 
 
 class DigitalOutput(Channel):

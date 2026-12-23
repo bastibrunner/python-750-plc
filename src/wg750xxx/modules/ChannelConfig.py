@@ -20,6 +20,8 @@ class ChannelConfig(BaseModel):
         module_id (Optional[str]): The ID of the parent module.
         update_interval (Optional[int]): The update interval in milliseconds.
         signed (bool): Show counter readings with a sign, for counters running backwards from 0 (only `wg750xxx.core`).
+        inverted (bool): Swap on and off of a digital input, for contacts that open when pressed (only `wg750xxx.core`).
+        double_tap (bool): Wait for a second press of a button; without it, a short press is reported at once (only `wg750xxx.core`).
 
     """
 
@@ -34,6 +36,8 @@ class ChannelConfig(BaseModel):
     module_id: str | None = Field(description='The id of the module', default=None)
     update_interval: int | None = Field(description='The update interval of the module in milliseconds', default=DEFAULT_SCAN_INTERVAL)
     signed: bool = Field(description='Whether counter readings from 0x80000000 on are negative values', default=False)
+    inverted: bool = Field(description='Whether a digital input is on without a signal', default=False)
+    double_tap: bool = Field(description='Whether a button recognizes double taps, which delays short presses', default=True)
 
     @property
     def id(self) -> str:

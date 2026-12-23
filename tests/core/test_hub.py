@@ -26,8 +26,11 @@ MODULES = (559, DO4, DI4, 459, 641, DO16, DI2)
 WRITE_FUNCTIONS = (5, 6, 15, 16)
 
 
-async def wait_for(condition: Callable[[], bool], timeout: float = 3) -> None:
-    """Wait until the condition is true."""
+async def wait_for(condition: Callable[[], bool], timeout: float = 6) -> None:
+    """Wait until the condition is true.
+
+    A connection lost during a request is only noticed after the 3 seconds for the answer.
+    """
     async with asyncio.timeout(timeout):
         while not condition():
             await asyncio.sleep(0.005)
@@ -355,3 +358,38 @@ async def test_subscribe_available(plc: WagoSimulator, hub: Hub) -> None:
     await plc.stop()
     await wait_for(lambda: not hub.available)
     assert reports == [False, True]
+
+
+async def test_inverted_input() -> None:
+    """An inverted input reports the opposite of the signal."""
+    config = ChannelConfig(type="Digital In", inverted=True)
+    modules = [
+        ModuleConfig(name="352", type="352"),
+        ModuleConfig(name="DI", type="DI", channels=[config]),
+    ]
+    async with WagoSimulator.with_modules(DI4) as plc:
+        hub_config = HubConfig(
+            host="127.0.0.1", port=plc.port, modules=modules, update_interval=20
+        )
+        async with Hub(hub_config) as hub:
+            inverted, normal = hub.modules[1].channels[:2]
+            assert (inverted.value, normal.value) == (True, False)
+            plc.discrete[:2] = [True, True]
+            async with asyncio.timeout(2):
+                while not normal.value:
+                    await asyncio.sleep(0.01)
+            assert inverted.value is False
+
+
+@pytest.mark.parametrize("options", [{"inverted": True}, {"double_tap": False}])
+async def test_options_of_inputs(options: dict[str, bool]) -> None:
+    """The settings are rejected where they would have no effect."""
+    analog = ChannelConfig(type="Int16 In", **options)
+    modules = [
+        ModuleConfig(name="352", type="352"),
+        ModuleConfig(name="451", type="451", channels=[analog]),
+    ]
+    async with WagoSimulator.with_modules(451) as plc:
+        hub = Hub(HubConfig(host="127.0.0.1", port=plc.port, modules=modules))
+        with pytest.raises(ValueError, match="only available for"):
+            await hub.start()

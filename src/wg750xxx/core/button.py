@@ -10,8 +10,9 @@ from .channel import DigitalInput
 class ButtonEvent(StrEnum):
     """Gestures of a button.
 
-    A short press is reported once it can no longer become a double tap. Releasing a button
-    after HOLD_START reports HOLD_END followed by LONG_PRESS.
+    A short press is reported once it can no longer become a double tap, or at once if
+    `double_tap` is switched off in the configuration. Releasing a button after
+    HOLD_START reports HOLD_END followed by LONG_PRESS.
     """
 
     PRESSED = 'pressed'
@@ -50,8 +51,8 @@ class ButtonInput(DigitalInput):
 
     @property
     def pressed(self) -> bool:
-        """Last known state of the input."""
-        return bool(self._image.get(self.slot)[0])
+        """Whether the button was pressed at the last poll."""
+        return self.state
 
     @property
     def value(self) -> ButtonEvent | None:  # type: ignore[override]
@@ -124,6 +125,8 @@ class ButtonInput(DigitalInput):
             self._emit(ButtonEvent.LONG_PRESS)
         elif self._second_tap:
             self._emit(ButtonEvent.DOUBLE_TAP)
+        elif not self.config.double_tap:
+            self._emit(ButtonEvent.PRESSED)
         else:
             self._tap_timer = loop.call_later(self.DOUBLE_TAP, self._on_single_tap)
 

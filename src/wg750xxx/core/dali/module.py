@@ -287,7 +287,7 @@ def _by_number(configs: list[ChannelConfig]) -> dict[int, ChannelConfig]:
             raise ValueError(f'Channel {config.name} of a DALI module is configured as {config.type}, but has to be {Lamp.channel_type}')
         if config.index is None or not 0 <= config.index < LAMPS or config.index in result:
             raise ValueError(f'DALI lamp {config.name} needs its own number from 0 to {LAMPS - 1} as index, got {config.index}')
-        if config.signed:
-            raise ValueError('signed is only available for counters')
+        if config.signed or config.inverted or not config.double_tap:
+            raise ValueError('signed, inverted and double_tap are not available for DALI lamps')
         result[config.index] = config
     return result

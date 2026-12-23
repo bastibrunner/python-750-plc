@@ -24,11 +24,13 @@ class FastButton(ButtonInput):
 class Rig:
     """Button with a simulated input."""
 
-    def __init__(self, pressed: bool = False) -> None:
+    def __init__(self, pressed: bool = False, **options: bool) -> None:
         """Create the button."""
         self.image = ProcessImage({Area.DISCRETE: 1})
         self.image.update(Area.DISCRETE, 0, [pressed])
-        config = ChannelConfig(type="Digital In", index=0, update_interval=1000)
+        config = ChannelConfig(
+            type="Digital In", index=0, update_interval=1000, **options
+        )
         slot = Slot(Area.DISCRETE, 0)
         self.button = FastButton(self.image, slot, config, None)  # type: ignore[arg-type]
         self.events: list[ButtonEvent] = []
@@ -75,6 +77,36 @@ async def test_gestures(
     """Every gesture is reported exactly once."""
     assert await rig.play(*seconds) == expected
     assert rig.button.value == (expected[-1] if expected else None)
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        ((0.03, 0.02), [P]),
+        ((0.03, 0.03, 0.03, 0.03), [P, P]),
+        ((0.13, 0.03), [L]),
+        ((0.2, 0.03), [S, E, L]),
+    ],
+)
+async def test_without_double_tap(
+    seconds: tuple[float, ...], expected: list[ButtonEvent]
+) -> None:
+    """A short press is reported with the release."""
+    rig = Rig(double_tap=False)
+    assert await rig.play(*seconds) == expected
+    rig.button.close()
+
+
+async def test_inverted() -> None:
+    """A contact that opens when pressed; not pressed at the start."""
+    rig = Rig(pressed=True, inverted=True)
+    assert not rig.button.pressed
+    rig.set(False)
+    await asyncio.sleep(0.2)
+    rig.set(True)
+    await asyncio.sleep(0.03)
+    assert rig.events == [S, E, L]
+    rig.button.close()
 
 
 async def test_press_after_hold(rig: Rig) -> None:

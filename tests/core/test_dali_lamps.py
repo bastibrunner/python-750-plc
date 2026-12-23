@@ -136,6 +136,8 @@ async def test_configuration(
         [ChannelConfig(type="Dali", index=64)],
         [ChannelConfig(type="Dali", index=1), ChannelConfig(type="Dali", index=1)],
         [ChannelConfig(type="Dali", index=1, signed=True)],
+        [ChannelConfig(type="Dali", index=1, inverted=True)],
+        [ChannelConfig(type="Dali", index=1, double_tap=False)],
     ],
 )
 async def test_invalid_configuration(

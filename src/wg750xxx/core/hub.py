@@ -13,7 +13,7 @@ from wg750xxx.modules.ChannelConfig import ChannelConfig
 from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 from .button import ButtonInput
-from .channel import Channel
+from .channel import Channel, DigitalInput
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
 from .counter import Counter
 from .dali import DaliModule
@@ -323,6 +323,10 @@ class Hub:
                     raise ValueError(f'Channel {index} of module {module.index}: signed is only available for counters')
                 if slot.area is Area.DISCRETE and config.device_class == 'event_button':
                     channel_class = ButtonInput
+                if config.inverted and not issubclass(channel_class, DigitalInput):
+                    raise ValueError(f'Channel {index} of module {module.index}: inverted is only available for digital inputs')
+                if not config.double_tap and channel_class is not ButtonInput:
+                    raise ValueError(f'Channel {index} of module {module.index}: double_tap is only available for buttons')
             else:
                 config = ChannelConfig(type=channel_class.channel_type)
             if 'update_interval' not in config.model_fields_set:
