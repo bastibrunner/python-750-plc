@@ -336,3 +336,22 @@ async def test_module_types_cover_simulated_modules() -> None:
     for identifier in (DI2, DI4, DI16, DO4, DO16, 459, 559, 641):
         async with WagoSimulator.with_modules(identifier) as plc, Hub(config(plc)):
             pass
+
+
+async def test_subscribe_available(plc: WagoSimulator, hub: Hub) -> None:
+    """The loss and the return of the connection are reported once each."""
+    reports: list[bool] = []
+
+    def failing(available: bool) -> None:
+        raise RuntimeError
+
+    hub.subscribe_available(failing)
+    unsubscribe = hub.subscribe_available(reports.append)
+    await plc.stop()
+    await wait_for(lambda: reports == [False])
+    await plc.start()
+    await wait_for(lambda: reports == [False, True])
+    unsubscribe()
+    await plc.stop()
+    await wait_for(lambda: not hub.available)
+    assert reports == [False, True]

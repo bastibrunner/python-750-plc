@@ -155,7 +155,7 @@ Danach lassen sich beide wie jedes andere Licht und jede andere Szene benutzen, 
 3. **Gruppen und Szenen.**
 4. **Einrichtung und Diagnose:** alle übrigen Funktionen.
 5. **Test an der echten Anlage.**
-6. **Home-Assistant-Integration** als eigenes Projekt, nach dem Aufräumen der Bibliothek.
+6. **Home-Assistant-Integration** als eigenes Projekt. Das Grundgerüst liegt in `../home-assistant-wago750`; Gruppen und Szenen lassen sich dort noch nicht anlegen.
 
 ## Am echten Modul zu klären
 

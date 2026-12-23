@@ -1,9 +1,10 @@
 """Hub: finds the modules, keeps the process image up to date and reports changes."""
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import contextlib
 from dataclasses import dataclass
+import inspect
 import logging
 from typing import Any, Protocol, Self
 
@@ -72,6 +73,7 @@ class Hub:
         self._layout: _Layout | None = None
         self._verified_connection = 0
         self._available = False
+        self._available_callbacks: dict[object, Callable[[bool], None]] = {}
         self._task: asyncio.Task[None] | None = None
         # Held while the process image is read or written including its update, so that
         # an older answer can not overwrite a newer value
@@ -81,6 +83,18 @@ class Hub:
     def available(self) -> bool:
         """Whether the last poll succeeded. If not, values are the last known ones."""
         return self._available
+
+    def subscribe_available(self, callback: Callable[[bool], None]) -> Callable[[], None]:
+        """Call the function when the connection is lost or restored; returns a function that ends this."""
+        if inspect.iscoroutinefunction(callback):
+            raise TypeError('Callbacks must be normal functions; use asyncio.create_task inside to start async work')
+        key = object()
+        self._available_callbacks[key] = callback
+
+        def unsubscribe() -> None:
+            self._available_callbacks.pop(key, None)
+
+        return unsubscribe
 
     @property
     def config(self) -> HubConfig:
@@ -171,6 +185,7 @@ class Hub:
                 if not self._available:
                     log.info('Connection to %s restored', self._config.host)
                     self._available = True
+                    self._notify_available()
 
     def _set_unavailable(self, error: Exception) -> None:
         """Remember and log the loss of the connection once."""
@@ -179,6 +194,15 @@ class Hub:
             self._available = False
             for channel in self.channels:
                 channel.interrupt()
+            self._notify_available()
+
+    def _notify_available(self) -> None:
+        """Call all subscribers; a failing one does not affect the others."""
+        for callback in list(self._available_callbacks.values()):
+            try:
+                callback(self._available)
+            except Exception:  # noqa: PERF203
+                log.exception('Callback for the connection to %s failed', self._config.host)
 
     async def _read_area(self, area: Area) -> None:
         """Read an area and report changes. The lock must be held."""
