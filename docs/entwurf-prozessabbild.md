@@ -1,6 +1,6 @@
 # Entwurf: neue Datenstruktur mit Prozessabbild
 
-Stand: 23.12.2026. Status: Vorschlag, noch nichts davon ist umgesetzt.
+Stand: 23.12.2026. Status: Schritte 1 und 2 sind umgesetzt (`wg750xxx.core`), noch ohne Test an echter Hardware.
 
 ## Warum umbauen?
 
@@ -123,7 +123,7 @@ Der neue Code entsteht neben dem alten. Nach jedem Schritt sind alle Tests grün
 3. **Analoge Kanäle**, einschließlich Vorzeichen.
 4. **Zähler** als erstes und einfachstes Dialog-Modul.
 5. **DALI:** erst Helligkeit und Abfragen, dann Szenen, Gruppen und Einrichtung.
-6. **Aufräumen:** alten Code entfernen, README, Paketdaten und CI.
+6. **Aufräumen:** `ControllerInfo` (Firmware, Seriennummer) übernehmen, alten Code entfernen, README, Paketdaten und CI.
 
 Tests an echter Hardware bekommen eine eigene Markierung und laufen nur auf ausdrücklichen Aufruf.
 

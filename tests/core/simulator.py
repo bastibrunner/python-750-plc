@@ -13,6 +13,21 @@ WRITE_LIMITS = {15: 1968, 16: 123}
 ILLEGAL_FUNCTION, ILLEGAL_ADDRESS, ILLEGAL_VALUE = 1, 2, 3
 OUTPUT_READ_OFFSET = 512
 
+DI2, DI4, DI16 = 0x8201, 0x8401, 0x9001
+DO2, DO4, DO16 = 0x8202, 0x8402, 0x9002
+# Discrete inputs, coils, input words, holding words
+MODULE_SIZES = {
+    DI2: (2, 0, 0, 0),
+    DI4: (4, 0, 0, 0),
+    DI16: (16, 0, 0, 0),
+    DO2: (0, 2, 0, 0),
+    DO4: (0, 4, 0, 0),
+    DO16: (0, 16, 0, 0),
+    459: (0, 0, 4, 0),
+    559: (0, 0, 0, 4),
+    641: (0, 0, 3, 3),
+}
+
 
 class ModbusFault(Exception):
     """Answer a request with a Modbus exception code."""
@@ -34,7 +49,7 @@ class WagoSimulator:
         self.discrete = [False] * discrete
         self.inputs = [0] * inputs
         self.holding = [0] * holding
-        self.special: dict[int, int] = {}
+        self.special: dict[int, list[int]] = {}  # blocks by start address
         self.on_write: Callable[[], None] | None = None
         self.requests: list[tuple[int, int, int]] = []  # function, address, count
         self.connections = 0
@@ -44,6 +59,27 @@ class WagoSimulator:
         self._server: asyncio.Server | None = None
         self._writers: set[asyncio.StreamWriter] = set()
         self.port = 0
+
+    @classmethod
+    def with_modules(cls, *identifiers: int) -> Self:
+        """Create a coupler with modules, which must be known in MODULE_SIZES."""
+        sizes = [MODULE_SIZES[identifier] for identifier in identifiers]
+        discrete, coils, inputs, holding = (
+            sum(size) for size in zip(*sizes, strict=True)
+        )
+        simulator = cls(coils=coils, discrete=discrete, inputs=inputs, holding=holding)
+        entries = [352, *identifiers]
+        simulator.special = {
+            0x2030: entries[:65],
+            0x2031: entries[65:129],
+            0x2032: entries[129:193],
+            0x2033: entries[193:],
+            0x1022: [holding * 16],
+            0x1023: [inputs * 16],
+            0x1024: [coils],
+            0x1025: [discrete],
+        }
+        return simulator
 
     async def __aenter__(self) -> Self:
         """Start the server."""
@@ -123,7 +159,7 @@ class WagoSimulator:
             data = value.to_bytes((count + 7) // 8, "little")
         else:
             if address in self.special:
-                words = [self.special.get(address + i, 0) for i in range(count)]
+                words = (self.special[address] + [0] * count)[:count]
             else:
                 words = self._select(address, count, self.inputs, self.holding)
             data = b"".join(word.to_bytes(2) for word in words)

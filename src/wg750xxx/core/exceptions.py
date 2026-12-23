@@ -14,3 +14,7 @@ class ModbusConnectionError(ModbusError):
 
 class ModbusResponseError(ModbusError):
     """The controller rejected a request or sent an unusable answer."""
+
+
+class DiscoveryError(ModbusError):
+    """The modules of the controller are not supported or have changed."""

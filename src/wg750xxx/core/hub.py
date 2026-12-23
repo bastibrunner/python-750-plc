@@ -1,0 +1,264 @@
+"""Hub: finds the modules, keeps the process image up to date and reports changes."""
+
+import asyncio
+from collections.abc import Sequence
+import contextlib
+from dataclasses import dataclass
+import logging
+from typing import Any, Self
+
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.ModuleConfig import ModuleConfig
+
+from .button import ButtonInput
+from .channel import Channel, DigitalInput, DigitalOutput
+from .client import MAX_BITS, MAX_WORDS, ModbusClient
+from .exceptions import DiscoveryError, ModbusError
+from .image import Area, ProcessImage, Slot
+from .module import Module, ModuleType, assign_slots
+
+log = logging.getLogger(__name__)
+
+# Start and length of the blocks with the module identifiers; the first entry is the coupler
+_IDENTIFIER_BLOCKS = ((0x2030, 65), (0x2031, 64), (0x2032, 64), (0x2033, 63))
+# Registers with the size of the process image in bits
+_SIZE_REGISTERS = {Area.HOLDING: 0x1022, Area.INPUT: 0x1023, Area.COIL: 0x1024, Area.DISCRETE: 0x1025}
+
+
+@dataclass(frozen=True)
+class _Layout:
+    """Everything the addresses of the channels depend on."""
+
+    identifiers: tuple[int, ...]
+    sizes: tuple[int, ...]
+
+
+class Hub:
+    """Connection to a controller.
+
+    The hub never writes on its own, only when a channel is written. Use it as an async
+    context manager or call start() and stop().
+    """
+
+    def __init__(self, config: HubConfig) -> None:
+        """Create a hub; nothing is sent before start()."""
+        if config.update_interval < 1:
+            raise ValueError('update_interval must be at least 1 ms')
+        self.modules: list[Module] = []
+        self._config = config
+        self._client = ModbusClient(config.host, config.port)
+        self._image = ProcessImage({})
+        self._channels: dict[tuple[Area, int], Channel] = {}
+        self._layout: _Layout | None = None
+        self._verified_connection = 0
+        self._available = False
+        self._task: asyncio.Task[None] | None = None
+        # Held while the process image is read or written including its update, so that
+        # an older answer can not overwrite a newer value
+        self._lock = asyncio.Lock()
+
+    @property
+    def available(self) -> bool:
+        """Whether the last poll succeeded. If not, values are the last known ones."""
+        return self._available
+
+    @property
+    def config(self) -> HubConfig:
+        """Configuration with all modules and channels found."""
+        modules = [module.config.model_copy(update={'channels': [channel.config for channel in module.channels]}) for module in self.modules]
+        return self._config.model_copy(update={'modules': modules}, deep=True)
+
+    @property
+    def channels(self) -> list[Channel]:
+        """Channels of all modules."""
+        return [channel for module in self.modules for channel in module.channels]
+
+    async def __aenter__(self) -> Self:
+        """Start the hub."""
+        await self.start()
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        """Stop the hub."""
+        await self.stop()
+
+    async def start(self) -> None:
+        """Connect, find the modules, read all values and start polling."""
+        if self._task is not None:
+            raise RuntimeError('Hub is already running')
+        try:
+            async with self._lock:
+                await self._client.connect()
+                self._layout = await self._read_layout()
+                self._verified_connection = self._client.connections
+                types = self._module_types(self._layout)
+                self._image = ProcessImage(dict(zip(Area, self._layout.sizes, strict=True)))
+                self._channels = {}
+                for area in Area:
+                    await self._read_area(area)
+                self.modules = self._create_modules(types)
+                self._channels = {(channel.slot.area, channel.slot.address): channel for channel in self.channels}
+        except BaseException:
+            self.modules = []
+            await self._client.close()
+            raise
+        if self._config.update_interval > 100 and any(isinstance(channel, ButtonInput) for channel in self.channels):
+            log.warning('Buttons are polled every %d ms only, short presses can be missed; use an update_interval of 100 ms or less', self._config.update_interval)
+        self._available = True
+        self._task = asyncio.create_task(self._poll(), name='wg750xxx poll')
+
+    async def stop(self) -> None:
+        """Stop polling and close the connection."""
+        task, self._task = self._task, None
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        async with self._lock:
+            self._available = False
+            for channel in self.channels:
+                channel.close()
+            await self._client.close()
+
+    async def _poll(self) -> None:
+        """Read all areas in a fixed rhythm. Errors never end the task."""
+        loop = asyncio.get_running_loop()
+        due = loop.time()
+        while True:
+            due = max(due + self._config.update_interval / 1000, loop.time())
+            await asyncio.sleep(due - loop.time())
+            try:
+                for area in Area:
+                    async with self._lock:
+                        await self._verify_layout()
+                        await self._read_area(area)
+            except ModbusError as e:
+                self._set_unavailable(e)
+            except Exception as e:
+                log.exception('Unexpected error while polling')
+                self._set_unavailable(e)
+            else:
+                if not self._available:
+                    log.info('Connection to %s restored', self._config.host)
+                    self._available = True
+
+    def _set_unavailable(self, error: Exception) -> None:
+        """Remember and log the loss of the connection once."""
+        if self._available:
+            log.warning('Connection to %s lost: %s', self._config.host, error)
+            self._available = False
+            for channel in self.channels:
+                channel.interrupt()
+
+    async def _read_area(self, area: Area) -> None:
+        """Read an area and report changes. The lock must be held."""
+        if size := self._image.size(area):
+            self._store(area, 0, await self._client.read(area, 0, size))
+
+    async def _write(self, slot: Slot, values: Sequence[int]) -> None:
+        """Write a slot and report the change once the controller has confirmed it."""
+        async with self._lock:
+            if self._task is None:
+                raise RuntimeError('Hub is not running')
+            await self._verify_layout()
+            await self._client.write(slot.area, slot.address, values)
+            self._store(slot.area, slot.address, values)
+
+    def _store(self, area: Area, start: int, values: Sequence[int]) -> None:
+        """Update the process image and the affected channels."""
+        for address in self._image.update(area, start, values):
+            if channel := self._channels.get((area, address)):
+                channel.refresh()
+
+    async def _verify_layout(self) -> None:
+        """Make sure after a reconnect that all addresses still belong to the same modules.
+
+        With a changed layout nothing is read or written, as it could switch the wrong output.
+        """
+        if self._client.connected and self._client.connections == self._verified_connection:
+            return
+        if await self._read_layout() != self._layout:
+            raise DiscoveryError('The modules of the controller have changed; restart the hub')
+        self._verified_connection = self._client.connections
+
+    async def _read_layout(self) -> _Layout:
+        """Read the module identifiers and the size of the process image."""
+        identifiers: list[int] = []
+        for start, length in _IDENTIFIER_BLOCKS:
+            block = await self._client.read_special(start, length)
+            used = block.index(0) if 0 in block else length
+            identifiers += block[:used]
+            if used < length:
+                break
+        sizes = []
+        for area in Area:
+            bits = (await self._client.read_special(_SIZE_REGISTERS[area]))[0]
+            sizes.append(bits if area.is_bit else bits // 16)
+        return _Layout(tuple(identifiers), tuple(sizes))
+
+    @staticmethod
+    def _module_types(layout: _Layout) -> list[ModuleType]:
+        """Interpret the identifiers and compare them with the size of the process image."""
+        types = [ModuleType.from_identifier(identifier, coupler=index == 0) for index, identifier in enumerate(layout.identifiers)]
+        unknown = [f'{module_type.name} at position {index}' for index, module_type in enumerate(types) if not module_type.known]
+        if unknown:
+            log.warning('Unknown modules: %s', ', '.join(unknown))
+        for area, size in zip(Area, layout.sizes, strict=True):
+            expected = sum(module_type.sizes.get(area, 0) for module_type in types)
+            if expected != size:
+                raise DiscoveryError(f'The modules need {expected} {area.value} addresses, but the controller reports {size}. Unknown modules: {', '.join(unknown) or 'none'}')
+            if size > (MAX_BITS if area.is_bit else MAX_WORDS):
+                raise DiscoveryError(f'{size} {area.value} addresses are not supported')
+        return types
+
+    def _create_modules(self, types: list[ModuleType]) -> list[Module]:
+        """Create all modules with their channels."""
+        configs = self._config.modules
+        if len(configs) > len(types):
+            log.warning('%d modules are configured, but only %d were found', len(configs), len(types))
+        modules = []
+        for index, (module_type, slots) in enumerate(zip(types, assign_slots(types), strict=True)):
+            if index < len(configs):
+                config = configs[index].model_copy(update={'index': _checked_index(configs[index], index)})
+                if not module_type.matches(config.type):
+                    raise ValueError(f'Module {index} is configured as {config.type}, but the controller reports {module_type.name}')
+            else:
+                config = ModuleConfig(name=module_type.name, type=module_type.name, index=index, update_interval=self._config.update_interval)
+            module = Module(module_type, config, slots)
+            module.channels = self._create_channels(module)
+            modules.append(module)
+        return modules
+
+    def _create_channels(self, module: Module) -> list[Channel]:
+        """Create the channels of a digital module; other modules have none yet."""
+        classes: dict[Area, type[Channel]] = {Area.DISCRETE: DigitalInput, Area.COIL: DigitalOutput}
+        slots = [Slot(area, slot.address + i) for area, slot in module.slots.items() if area in classes for i in range(slot.length)]
+        configs = module.config.channels or []
+        if slots and len(configs) > len(slots):
+            raise ValueError(f'Module {module.index} has {len(slots)} channels, but {len(configs)} are configured')
+        channels = []
+        for index, slot in enumerate(slots):
+            channel_class = classes[slot.area]
+            update: dict[str, Any] = {'index': index, 'module_id': module.id}
+            if index < len(configs):
+                config = configs[index]
+                _checked_index(config, index)
+                if config.type != channel_class.channel_type:
+                    raise ValueError(f'Channel {index} of module {module.index} is configured as {config.type}, but is {channel_class.channel_type}')
+                if slot.area is Area.DISCRETE and config.device_class == 'event_button':
+                    channel_class = ButtonInput
+            else:
+                config = ChannelConfig(type=channel_class.channel_type)
+            if 'update_interval' not in config.model_fields_set:
+                update['update_interval'] = 0  # report every change that is polled
+            update |= {key: value for key, value in channel_class.defaults.items() if getattr(config, key) is None}
+            channels.append(channel_class(self._image, slot, config.model_copy(update=update), self._write))
+        return channels
+
+
+def _checked_index(config: ModuleConfig | ChannelConfig, index: int) -> int:
+    """Return the index; an index in the configuration has to match the position."""
+    if config.index not in (None, index):
+        raise ValueError(f'{config.name} is configured with index {config.index}, but is at position {index}')
+    return index

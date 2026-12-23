@@ -54,7 +54,7 @@ async def test_read_part(client: ModbusClient, plc: WagoSimulator) -> None:
 
 async def test_read_special(client: ModbusClient, plc: WagoSimulator) -> None:
     """Special registers are not limited to the range of the process image."""
-    plc.special = {8240: 641, 8241: 0}
+    plc.special = {8240: [641]}
     assert await client.read_special(8240, 2) == [641, 0]
 
 

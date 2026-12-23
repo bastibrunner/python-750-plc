@@ -53,6 +53,7 @@ class ModbusClient:
         self._next_attempt = 0.0
         self._client: AsyncModbusTcpClient | None = None
         self._lock = asyncio.Lock()
+        self.connections = 0  # number of connections opened so far
 
     @property
     def connected(self) -> bool:
@@ -157,6 +158,7 @@ class ModbusClient:
             raise ModbusConnectionError(f'Can not connect to {self._host}:{self._port}')
         log.info('Connected to %s:%s', self._host, self._port)
         self._client = client
+        self.connections += 1
         self._retry_delay = self._min_retry_delay
         self._next_attempt = 0.0
 
