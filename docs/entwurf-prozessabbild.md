@@ -129,6 +129,16 @@ Der neue Code entsteht neben dem alten. Nach jedem Schritt sind alle Tests grün
 
 Tests an echter Hardware bekommen eine eigene Markierung und laufen nur auf ausdrücklichen Aufruf.
 
+## Ideen für später
+
+**Variante des Zählers 750-404 erkennen.** Die Steuerung meldet für alle Varianten nur 404. Ein kurzer Test könnte aus den Reaktionen des Moduls auf die Variante schließen. Laut Handbuch gilt dabei:
+
+- Das normale 750-404 und `/000-001` haben dieselben Steuer- und Statusbits. Durch einen Test sind sie nicht zu unterscheiden, sie werden aber auch gleich bedient.
+- `/000-003` (Frequenz) bestätigt eine Bereichsauswahl über die Statusbits 0 und 1. `/000-002` (Torzeit) und `/000-005` (zwei 16-Bit-Zähler) reagieren anders auf die Steuerbits 4 und 5.
+- `/000-004` schaltet mit den Steuerbits 0 und 1 seine Ausgänge abhängig vom Zählerstand.
+
+Der Test muss also Steuerbits schreiben. Dabei kann der Zähler kurz stehen, seinen Stand verlieren oder einen Ausgang schalten. Er gehört deshalb nicht in die automatische Erkennung, sondern in einen eigenen Aufruf, zum Beispiel bei der Einrichtung. Das Ergebnis kommt in die Konfiguration.
+
 ## Offene Entscheidungen
 
 1. **Nur async?** Vorschlag: ja. Skripte wie `example/main.py` müssen dann mit `asyncio.run()` arbeiten. Falls du noch synchrone Programme hast, die diese Bibliothek nutzen, brauchen sie eine Anpassung.
