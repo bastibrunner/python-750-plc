@@ -10,6 +10,7 @@ from wg750xxx.modules.ChannelConfig import ChannelConfig
 from wg750xxx.modules.constants import DEFAULT_SCAN_INTERVAL
 
 log = logging.getLogger(__name__)
+_UNSET: Any = object()
 WagoChannelType = Literal['Digital In', 'Digital Out', 'Counter 16Bit', 'Counter 32Bit', 'Int8 In', 'Int8 Out', 'Int16 In', 'Int16 Out', 'Float16 In', 'Float16 Out', 'Dali']
 
 class WagoChannel:
@@ -65,6 +66,8 @@ class WagoChannel:
         self.modbus_channel: ModbusChannel | None = modbus_channel
         self.update_interval: int | None = update_interval or DEFAULT_SCAN_INTERVAL
         self._last_update: float = 0
+        self._last_notified_value: Any = _UNSET
+        self._pending_value: Any = _UNSET
         self.module_id: str | None = module_id
         log.debug('Initializing channel %s', self.__repr__())
         assert self.channel_type is not None, f'channel_type for {self.__class__.__name__} not set'
@@ -224,6 +227,8 @@ class WagoChannel:
 
         """
         self._on_change_callback = callback
+        self._last_notified_value = _UNSET
+        self._pending_value = _UNSET
         if self.modbus_channel is not None and callback is not None:
             if hasattr(self.modbus_channel, 'modbus_connection') and hasattr(self.modbus_channel.modbus_connection, 'register_channel_callback'):
                 self.modbus_channel.modbus_connection.register_channel_callback(self.modbus_channel, self)
@@ -234,6 +239,9 @@ class WagoChannel:
     def notify_value_change(self, new_value: Any) -> None:
         """Notify the channel that its value has changed and invoke the callback if appropriate.
 
+        Changes arriving within the update interval are not dropped: the latest one is kept
+        and delivered by flush_pending_value_change once the interval has passed.
+
         Args:
             new_value (Any): The new value of the channel.
 
@@ -241,8 +249,14 @@ class WagoChannel:
             ValueError: If the callback function signature is invalid.
 
         """
-        if self.update_interval is None or self._on_change_callback is None or time.time() - self._last_update < self.update_interval / 1000:
+        if self.update_interval is None or self._on_change_callback is None:
             return
+        if self._is_throttled(self.update_interval):
+            # Nothing to deliver later if the value is back to what the callback already knows
+            self._pending_value = _UNSET if new_value == self._last_notified_value else new_value
+            return
+        self._pending_value = _UNSET
+        self._last_notified_value = new_value
         self._last_update = time.time()
         code = getattr(self._on_change_callback, '__code__', None)
         if code is None or not hasattr(code, 'co_argcount'):
@@ -253,3 +267,13 @@ class WagoChannel:
             self._on_change_callback(new_value, self) # type: ignore[call-arg]
         else:
             raise ValueError(f'Callback function has {code.co_argcount} arguments, expected 1 or 2')
+
+    def _is_throttled(self, update_interval: int) -> bool:
+        """Check whether the last notification is more recent than the update interval (ms)."""
+        return time.time() - self._last_update < update_interval / 1000
+
+    def flush_pending_value_change(self) -> None:
+        """Deliver a value change held back by the update interval, once the interval has passed."""
+        if self._pending_value is _UNSET or self.update_interval is None or self._is_throttled(self.update_interval):
+            return
+        self.notify_value_change(self._pending_value)

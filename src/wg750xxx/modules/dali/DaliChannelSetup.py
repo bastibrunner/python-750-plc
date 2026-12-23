@@ -61,52 +61,52 @@ class DaliChannelSetup(DaliChannelBase):
         """Save the DTR value to a specific scene.
 
         Args:
-            scene (int): The scene number (1-16).
+            scene (int): The scene number (0-15).
 
         Raises:
             ValueError: If the scene number is out of range.
 
         """
-        check_value_range(scene, 1, 16, 'scene')
+        check_value_range(scene, 0, 15, 'scene')
         self._send_config_command(64 + scene)
 
     def remove_from_scene(self, scene: int) -> None:
         """Remove the DALI channel from a specific scene.
 
         Args:
-            scene (int): The scene number (1-16).
+            scene (int): The scene number (0-15).
 
         Raises:
             ValueError: If the scene number is out of range.
 
         """
-        check_value_range(scene, 1, 16, 'scene')
+        check_value_range(scene, 0, 15, 'scene')
         self._send_config_command(80 + scene)
 
     def add_to_group(self, group: int) -> None:
         """Add the DALI channel to a specific group.
 
         Args:
-            group (int): The group number (1-16).
+            group (int): The group number (0-15).
 
         Raises:
             ValueError: If the group number is out of range.
 
         """
-        check_value_range(group, 1, 16, 'group')
+        check_value_range(group, 0, 15, 'group')
         self._send_config_command(96 + group)
 
     def remove_from_group(self, group: int) -> None:
         """Remove the DALI channel from a specific group.
 
         Args:
-            group (int): The group number (1-16).
+            group (int): The group number (0-15).
 
         Raises:
             ValueError: If the group number is out of range.
 
         """
-        check_value_range(group, 1, 16, 'group')
+        check_value_range(group, 0, 15, 'group')
         self._send_config_command(112 + group)
 
     def save_dtr_as_short_address(self) -> None:

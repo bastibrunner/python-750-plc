@@ -13,7 +13,8 @@ from wg750xxx.modules.dali.DaliOutputMessage import DaliOutputMessage
 from wg750xxx.modules.dali.StatusByte import StatusByte
 
 log = logging.getLogger(__name__)
-trace = hasattr(sys, 'gettrace') and sys.gettrace() is not None
+# Allow ten times longer when a debugger is attached
+DEBUG_TIMEOUT_FACTOR = 10 if hasattr(sys, 'gettrace') and sys.gettrace() is not None else 1
 
 class DaliCommunicationRegister:
     """Represents the DALI communication registers for synchronous Modbus operations.
@@ -121,7 +122,7 @@ class DaliCommunicationRegister:
 
         """
         start_time = time.time()
-        timeout = timeout * (10 * trace)
+        timeout = timeout * DEBUG_TIMEOUT_FACTOR
         self.read_status_byte()
         while self.status_byte.receive_request == self.control_byte.receive_accept:
             self.read_status_byte()
@@ -139,7 +140,7 @@ class DaliCommunicationRegister:
 
         """
         start_time = time.time()
-        timeout = timeout * (10 * trace)
+        timeout = timeout * DEBUG_TIMEOUT_FACTOR
         self.read_status_byte()
         while self.status_byte.transmit_accept != self.control_byte.transmit_request:
             self.read_status_byte()

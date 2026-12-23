@@ -182,6 +182,7 @@ class ModbusConnection:
                 self._update_coil_state()
             changed_addresses = self.state.get_changed_addresses(current_state, channel_types=[modbus_channel_type])
             self._notify_channels_of_changes(modbus_channel_type, changed_addresses[modbus_channel_type])
+            self._flush_pending_changes(modbus_channel_type)
 
     def _notify_channels_of_changes(self, channel_type: ModbusChannelType, changed_addresses: set[int]) -> None:
         """Notify registered channels about changes in their addresses.
@@ -206,6 +207,18 @@ class ModbusConnection:
                         continue
                     if hasattr(channel, 'notify_value_change'):
                         channel.notify_value_change(value)
+
+    def _flush_pending_changes(self, channel_type: ModbusChannelType) -> None:
+        """Let registered channels deliver changes held back by their update interval.
+
+        Args:
+            channel_type (ModbusChannelType): The channel type.
+
+        """
+        for channels in list(self._channel_registry[channel_type].values()):
+            for channel in list(channels):
+                if hasattr(channel, 'flush_pending_value_change'):
+                    channel.flush_pending_value_change()
 
     def _continuous_update(self) -> None:
         """Continuously update the state of the Modbus connection in a separate thread.

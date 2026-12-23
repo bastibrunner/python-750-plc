@@ -43,13 +43,13 @@ class DaliChannelCommands(DaliChannelBase):
         """Go to a specific DALI scene.
 
         Args:
-            scene (int): The scene number (1-16).
+            scene (int): The scene number (0-15).
 
         Raises:
             ValueError: If the scene number is out of range.
 
         """
-        check_value_range(scene, 1, 16, 'scene')
+        check_value_range(scene, 0, 15, 'scene')
         self._send_command(16 + scene)
 
     def get_current_value(self) -> int:

@@ -10,6 +10,7 @@ from wg750xxx.modules.dali.AsyncDaliChannel import AsyncDaliChannel
 from wg750xxx.modules.dali.AsyncDaliCommunicationRegister import (
     AsyncDaliCommunicationRegister,
 )
+from wg750xxx.modules.dali.constants import DALI_BROADCAST_ADDRESS
 from wg750xxx.modules.dali.DaliError import DaliError
 from wg750xxx.modules.IOType import IOType
 from wg750xxx.modules.ModuleSpec import ModuleSpec
@@ -61,7 +62,7 @@ class AsyncWg750DaliMaster(WagoModule):
         self.dali_communication_register: AsyncDaliCommunicationRegister = AsyncDaliCommunicationRegister(modbus_connection, self.modbus_address)
         self._initialized = True
         self.groups: list[AsyncDaliChannel] = [AsyncDaliChannel(address, self.dali_communication_register) for address in range(64, 80)]
-        self.all: AsyncDaliChannel = AsyncDaliChannel(63, self.dali_communication_register)
+        self.all: AsyncDaliChannel = AsyncDaliChannel(DALI_BROADCAST_ADDRESS, self.dali_communication_register)
 
     async def create_channels(self) -> None:
         """Asynchronously create and append DALI channels for a fixed address range."""

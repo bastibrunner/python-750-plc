@@ -5,6 +5,7 @@ from logging import getLogger
 from typing import Any, ClassVar, cast
 
 from wg750xxx.modbus.ModbusChannelSpec import ModbusChannelSpec
+from wg750xxx.modules.dali.constants import DALI_BROADCAST_ADDRESS
 from wg750xxx.modules.dali.DaliChannel import DaliChannel
 from wg750xxx.modules.dali.DaliCommunicationRegister import DaliCommunicationRegister
 from wg750xxx.modules.dali.DaliError import DaliError
@@ -60,7 +61,7 @@ class Wg750DaliMaster(WagoModule):
         if self.auto_create_channels:
             self.create_channels()
         self.groups: list[DaliChannel] = [DaliChannel(address, self.dali_communication_register) for address in range(64, 80)]
-        self.all: DaliChannel = DaliChannel(63, self.dali_communication_register)
+        self.all: DaliChannel = DaliChannel(DALI_BROADCAST_ADDRESS, self.dali_communication_register)
         self.setup: ModuleSetup = ModuleSetup(self.dali_communication_register)
         self.status: ModuleStatus = ModuleStatus(self.dali_communication_register)
         self.commands: ModuleCommands = ModuleCommands(self.dali_communication_register)
