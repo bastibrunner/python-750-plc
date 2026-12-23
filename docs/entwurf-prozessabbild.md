@@ -126,7 +126,7 @@ Der neue Code entsteht neben dem alten. Nach jedem Schritt sind alle Tests grün
 2. **Hub und digitale Kanäle:** Erkennung, Abfragen, Rückrufe, Wiederverbinden, Taster. Danach ein erster Test an der echten Steuerung, nur lesend.
 3. **Analoge Kanäle**, einschließlich Vorzeichen.
 4. **Zähler** als erstes und einfachstes Dialog-Modul.
-5. **DALI:** erst Helligkeit und Abfragen, dann Szenen, Gruppen und Einrichtung.
+5. **DALI:** erst Helligkeit und Abfragen, dann Szenen, Gruppen und Einrichtung. Details im [DALI-Konzept](konzept-dali.md).
 6. **Aufräumen:** `ControllerInfo` (Firmware, Seriennummer) übernehmen, alten Code entfernen, README, Paketdaten und CI.
 
 Tests an echter Hardware bekommen eine eigene Markierung und laufen nur auf ausdrücklichen Aufruf.

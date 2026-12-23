@@ -1,0 +1,145 @@
+# Konzept: DALI und Home Assistant
+
+Stand: 23.12.2026. Status: Vorschlag, noch nichts umgesetzt. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+
+## Ziel
+
+- Alles, was das Modul kann, ist als Python-Funktion aufrufbar.
+- Eine spätere Home-Assistant-Integration nutzt nur diese Bibliothek und muss DALI nicht kennen.
+- Lampen, Gruppen und Szenen lassen sich in Home Assistant anlegen und benutzen.
+
+## Was im bisherigen Code angelegt ist
+
+Das Vorhaben ist gut zu erkennen:
+
+- Lampen werden am Bus gesucht und als Kanäle angelegt. Dazu gibt es 16 Gruppen (`groups`) und alle Lampen zusammen (`all`), mit denselben Funktionen wie eine einzelne Lampe.
+- Funktionen sind aufgeteilt in Befehle, `status` und `setup`, jeweils für Lampe und Modul.
+- Die README beschreibt einfache Aufrufe wie `add_to_group`, `create_scene` und `set_group_level`. Diese drei gibt es im Code noch nicht.
+
+Diese Aufteilung bleibt. Fast alle Befehle sind vorhanden, einige aber unvollständig oder falsch:
+
+| Funktion                                      | Problem                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Szene, Dimmzeit, Grenzwerte speichern         | Es fehlt der Weg, den Wert vorher zu übergeben (`save_scene_parameter` sendet keine Parameter) |
+| `reassignment_short_address` an einer Lampe   | Sendet Parameter 0. Laut Handbuch werden damit **alle** Lampen neu adressiert                  |
+| `replace_short_address`                       | Die neue Adresse fehlt                                                                         |
+| `get_current_max_value`                       | Fragt nichts ab, sondern schaltet die Lampe auf den Höchstwert                                 |
+| `get_application_specific_extension_commands` | Beginnt bei Befehl 192 statt 224                                                               |
+| `query_network_status`                        | Sendet 54 statt 36 (`0x24`)                                                                    |
+| `query_lamp_failure`                          | Gibt kein Ergebnis zurück                                                                      |
+| `send_device_type_specific_dali_commands`     | Ohne Parameter                                                                                 |
+
+## Aufbau
+
+```text
+Home-Assistant-Integration (eigenes Projekt)
+        │  Lampen, Gruppen, Szenen, Rückrufe
+DaliModule ── lamps / groups / scenes / all / setup
+        │  Befehle und Abfragen
+Befehlswarteschlange: genau ein Dialog mit dem Modul zur Zeit
+        │
+Hub und Client (vorhanden)
+```
+
+### Aufrufe
+
+```python
+dali = hub.dali[0]
+
+lamp = dali.lamps[14]
+await lamp.set_level(180)             # 0 bis 254
+await lamp.turn_off()
+lamp.level                            # letzter bekannter Wert, ohne Netzwerk
+lamp.subscribe(callback)
+
+kitchen = dali.groups[2]
+await kitchen.set_members([11, 12, 13])
+await kitchen.set_level(120)
+
+evening = dali.scenes[0]
+await evening.store({14: 80, 15: 0})  # Lampe: Helligkeit
+await evening.recall()                # alle Lampen gleichzeitig
+await kitchen.recall_scene(0)         # nur in dieser Gruppe
+
+await lamp.status.query()             # Lampenausfall, Vorschaltgerät …
+await lamp.setup.set_fade_time(2.0)
+```
+
+Nummern sind in Python wie auf dem Bus: Lampen 0–63, Gruppen und Szenen 0–15. Namen vergibt erst Home Assistant.
+
+### Warteschlange
+
+- Ein Eintrag ist ein vollständiger Vorgang. Befehle, die zweimal gesendet werden müssen, können deshalb nicht unterbrochen werden.
+- Einrichtung nutzt die Makros des Moduls (Wert laden, speichern, wiederholen) statt einzelner Schritte.
+- Schaltbefehle gehen vor Abfragen. Beim Dimmen zählt nur der letzte noch nicht gesendete Wert derselben Lampe.
+- Fehler des Moduls werden zu Ausnahmen, unerwartete Meldungen zu Ereignissen.
+- Nach einem Verbindungsabbruch wird kein alter Befehl wiederholt.
+
+In OpenHAB wartet jeder Lampenbefehl 2 Sekunden, bevor der nächste gesendet wird. Künftig wartet die Warteschlange nur auf die Bestätigung des Moduls.
+
+### Zustand der Lampen
+
+Home Assistant braucht zu jeder Lampe den aktuellen Zustand, auch nach Gruppen- und Szenenbefehlen.
+
+1. Beim Start werden Lampen, Gruppen, Szenen und Helligkeiten einmal gelesen.
+2. Nach einem Befehl wird der erwartete Wert sofort gemeldet und nach der Dimmzeit durch eine Abfrage geprüft. Bei Gruppen und Szenen gilt das für alle betroffenen Lampen.
+3. Im Hintergrund fragt der Hub regelmäßig ab, welche Lampen an sind. Dafür genügen zwei Abfragen für alle 64 Adressen. Genauso geht es für Lampenausfall und Vorschaltgeräte. Einzelne Helligkeiten werden langsam reihum aufgefrischt.
+
+## Vollständiger Funktionsumfang
+
+| Bereich          | Funktionen                                                                                 | Handbuch                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Lampe und Gruppe | Helligkeit setzen, aus, heller, dunkler, Stufen, Höchst- und Mindestwert, Szene abrufen    | Direktwert, 0–8, 16–31                                       |
+| Status           | Gesamtstatus, Lampenausfall, Vorschaltgerät, Version, Gerätetyp und weitere Einzelabfragen | 144–155                                                      |
+| Werte lesen      | Helligkeit, Grenzwerte, Einschaltwert, Fehlerwert, Dimmzeit, Szenen, Gruppen, Langadresse  | 160–165, 176–196                                             |
+| Werte einrichten | Szenen, Gruppen, Dimmzeit und -geschwindigkeit, Grenzwerte, Einschaltwert, Fehlerwert      | Makros `0x01`, `0x10`; 32–47, 64–127                         |
+| Adressen         | alle neu, nur neue Lampen, löschen, ersetzen, Lampe blinken lassen                         | Makros `0x02`–`0x05`; 128                                    |
+| Übersicht am Bus | vorhandene Lampen, Ausfälle, eingeschaltete Lampen                                         | Makros `0x06`–`0x0D`                                         |
+| Modul            | DALI/DSI, Abfragetakt, Version, Netzwerkstatus, Zurücksetzen                               | Makros `0x0E`, `0x0F`, `0x11`–`0x17`, `0x24`; Steuerbit Init |
+| Besondere Geräte | gerätespezifische Befehle                                                                  | Makro `0x12`; 224–255                                        |
+
+Funktionen, die Adressen, Gruppen oder Szenen **löschen können** (Neuadressierung, Zurücksetzen), liegen nur unter `setup`, heißen eindeutig und verlangen eine ausdrückliche Bestätigung im Aufruf.
+
+## Home Assistant
+
+| In Home Assistant | In der Bibliothek | Bedeutung                                          |
+| ----------------- | ----------------- | -------------------------------------------------- |
+| Licht             | `dali.lamps[n]`   | an, aus, Helligkeit                                |
+| Licht (Gruppe)    | `dali.groups[n]`  | ein Befehl für alle Lampen der Gruppe              |
+| Szene             | `dali.scenes[n]`  | ein Befehl, alle Lampen starten gleichzeitig       |
+| Diagnose          | Status            | Lampenausfall, Fehler am Vorschaltgerät            |
+| Aktionen          | `setup`           | Lampe blinken lassen, neue Lampen suchen, Dimmzeit |
+
+### Gruppen und Szenen anlegen
+
+Home Assistant hat eigene Gruppen und Szenen. Sie funktionieren mit den DALI-Lampen ohne weiteres Zutun, auch gemischt mit anderen Geräten. Home Assistant steuert dabei aber jede Lampe einzeln an, und eine Integration kann sich in diese Dialoge nicht einklinken. Bei vielen Lampen kann das Licht deshalb sichtbar nacheinander angehen.
+
+Echte DALI-Gruppen und -Szenen sind in den Vorschaltgeräten gespeichert und reagieren gleichzeitig. **Vorschlag:** Die Integration bekommt dafür eigene Einträge „Gruppe hinzufügen“ und „Szene hinzufügen“ in ihrem Menü. Home Assistant sieht dafür Untereinträge vor ([Config subentries](https://developers.home-assistant.io/docs/core/integration/config_flow)).
+
+- **Gruppe:** Name und Lampen auswählen. Die Integration sucht eine freie Nummer, speichert die Zuordnung in den Lampen und legt ein Licht an.
+- **Szene:** Licht wie gewünscht einstellen, Name und Lampen auswählen, speichern. Die Integration legt eine [Szene](https://developers.home-assistant.io/docs/core/entity/scene/) an.
+
+Danach lassen sich beide wie jedes andere Licht und jede andere Szene benutzen, auch in Automationen. Die Grenze sind 16 Gruppen und 16 Szenen pro DALI-Modul. Wer mehr braucht oder andere Geräte einbeziehen will, nimmt die normalen Gruppen und Szenen von Home Assistant.
+
+### Festlegungen
+
+- **Helligkeit:** Prozent werden wie heute in OpenHAB gleichmäßig auf 0–254 verteilt. Die Vorschaltgeräte haben laut Handbuch schon eine Kennlinie, die an das Auge angepasst ist.
+- **Dimmzeit:** Sie ist eine Einstellung der Lampe und wird nicht bei jedem Schalten neu geschrieben, um den Speicher der Vorschaltgeräte zu schonen. Übergangszeiten pro Befehl kommen vorerst nicht.
+- **Wahrheit:** Gruppen und Szenen gelten so, wie sie in den Lampen gespeichert sind. Home Assistant speichert nur die Namen. Bei Abweichungen gibt es einen Hinweis statt einer stillen Änderung.
+
+## Reihenfolge
+
+1. **Protokoll:** Warteschlange, alle Befehle als Tabelle, simuliertes Modul mit Lampen, Gruppen und Szenen.
+2. **Lampen:** suchen, schalten, Zustand verfolgen, Rückrufe.
+3. **Gruppen und Szenen.**
+4. **Einrichtung und Diagnose:** alle übrigen Funktionen.
+5. **Test an der echten Anlage.**
+6. **Home-Assistant-Integration** als eigenes Projekt, nach dem Aufräumen der Bibliothek.
+
+## Am echten Modul zu klären
+
+Ein rein lesender Test ist bei DALI nicht möglich, denn auch jede Abfrage ist ein geschriebener Befehl. OpenHAB darf dabei nicht gleichzeitig DALI-Befehle senden, sonst stören sich beide. Im Betrieb darf ebenfalls nur ein Programm DALI steuern.
+
+- Das Handbuch widerspricht sich bei der Lage der Parameter für `0x10` (Szene speichern) und `0x11` (Abfragetakt).
+- Es beschreibt nicht, wie das Modul meldet, dass eine Lampe nicht antwortet.
+- Wie lange ein Befehl wirklich dauert, muss gemessen werden.
