@@ -133,6 +133,10 @@ class ModbusClient:
                 response: ModbusPDU = await getattr(self._client, method)(*args, **kwargs)
             except ModbusException as e:
                 self._drop()
+                # Newer versions of pymodbus hide a cancellation, which would keep the task alive
+                task = asyncio.current_task()
+                if isinstance(e.__cause__, asyncio.CancelledError) and task is not None and task.cancelling():
+                    raise asyncio.CancelledError from e
                 raise ModbusConnectionError(f'No answer from {self._host}:{self._port}: {e}') from e
             except BaseException:
                 self._drop()
