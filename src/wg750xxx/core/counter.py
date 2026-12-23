@@ -6,7 +6,7 @@ import logging
 from typing import Any, ClassVar
 
 from .channel import Channel
-from .codec import UINT32_LOW_FIRST
+from .codec import INT32_LOW_FIRST, UINT32_LOW_FIRST, Codec
 from .exceptions import ModbusError
 from .image import Slot
 
@@ -26,6 +26,9 @@ class Counter(Channel):
 
     Process image in both directions: status or control byte in the low byte of the first
     word, then the counter value in two words, the low word first.
+
+    The module counts from 0 to 0xFFFFFFFF and has no sign. With `signed` in the configuration
+    the upper half is shown as negative values, so that counting backwards from 0 gives -1.
     """
 
     channel_type = 'Counter 32Bit'
@@ -50,9 +53,14 @@ class Counter(Channel):
             log.warning('Counter %s is halted by the set bit in its control byte; write a value or reset it to continue', self.name)
 
     @property
+    def _codec(self) -> Codec:
+        """Conversion of the counter reading."""
+        return INT32_LOW_FIRST if self.config.signed else UINT32_LOW_FIRST
+
+    @property
     def value(self) -> int:
         """Last known counter reading."""
-        return UINT32_LOW_FIRST.decode(self._image.get(self.slot)[1:3])
+        return self._codec.decode(self._image.get(self.slot)[1:3])
 
     @property
     def locked(self) -> bool:
@@ -67,7 +75,7 @@ class Counter(Channel):
         """
         if not isinstance(value, int) or isinstance(value, bool):
             raise TypeError(f'Value must be an integer, got {value!r}')
-        words = UINT32_LOW_FIRST.encode(value)
+        words = self._codec.encode(value)
         async with self._command_lock:
             if self._release_task is not None:
                 self._release_task.cancel()

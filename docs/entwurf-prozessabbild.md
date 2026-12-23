@@ -96,6 +96,8 @@ level = await lamp.query_level()
 
 Der Zähler braucht keine eigene Aufgabe: Den Zählerstand liest der Poller mit, und Befehle laufen nacheinander unter einer Sperre. Solange das Bit „Zähler setzen“ an ist, steht der Zähler. Deshalb wird es auch nach einem Verbindungsabbruch sicher zurückgenommen.
 
+Das Modul kennt kein Vorzeichen: Rückwärts von 0 aus springt es auf `0xFFFFFFFF`. Mit `signed: true` in der Konfiguration des Kanals gibt der Hub solche Stände als negative Werte aus.
+
 Die Wörter des DALI-Moduls überspringt der Poller, damit beide sich nicht in die Quere kommen. Andere Module laufen weiter, während DALI wartet, weil die Verbindung nur für einzelne Anfragen belegt ist und nicht für den ganzen Dialog.
 
 Zusätzlich gilt für DALI:

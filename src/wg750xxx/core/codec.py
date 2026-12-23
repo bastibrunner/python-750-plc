@@ -38,6 +38,7 @@ class Codec:
 UINT16 = Codec(words=1)
 INT16 = Codec(words=1, signed=True)
 UINT32_LOW_FIRST = Codec(words=2)
+INT32_LOW_FIRST = Codec(words=2, signed=True)
 
 
 def get_byte(word: int, *, high: bool) -> int:

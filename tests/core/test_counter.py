@@ -7,6 +7,7 @@ import pytest
 
 from wg750xxx.core import Counter, Hub, ModbusConnectionError
 from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modules.ChannelConfig import ChannelConfig
 from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 from .simulator import WagoSimulator
@@ -249,6 +250,52 @@ async def test_invalid_values(counter: Counter, module: CounterModule) -> None:
     with pytest.raises(TypeError):
         await counter.write(1.5)  # type: ignore[arg-type]
     assert module.controls == []
+
+
+async def test_signed(plc: WagoSimulator, module: CounterModule) -> None:
+    """Counting backwards from 0 gives negative values, if configured."""
+    module.reading = 1
+    signed = ChannelConfig(type="Counter 32Bit", signed=True, update_interval=0)
+    modules = [
+        ModuleConfig(name="352", type="352"),
+        ModuleConfig(name="404", type="404"),
+        ModuleConfig(name="404", type="404", channels=[signed]),
+    ]
+    settings = HubConfig(
+        host="127.0.0.1", port=plc.port, update_interval=10, modules=modules
+    )
+    async with Hub(settings) as hub:
+        unsigned_counter, counter = hub.channels
+        changes = record(hub)
+        for reading, value in ((0, 0), (0xFFFFFFFF, -1), (0xFFFFD81C, -10212)):
+            module.reading = reading
+            await wait_for(lambda value=value: counter.value == value)
+        assert [(new, old) for _, new, old in changes] == [
+            (0, 1),
+            (-1, 0),
+            (-10212, -1),
+        ]
+        assert isinstance(counter, Counter)
+        await counter.write(-5)
+        assert counter.value == -5
+        assert module.reading == 0xFFFFFFFB
+        with pytest.raises(ValueError):
+            await counter.write(1 << 31)
+        plc.inputs[1:3] = [0xFFFF, 0xFFFF]
+        await wait_for(lambda: unsigned_counter.value == 0xFFFFFFFF)
+
+
+async def test_signed_needs_counter() -> None:
+    """The setting is rejected where it would have no effect."""
+    analog = ChannelConfig(type="Int16 In", signed=True)
+    modules = [
+        ModuleConfig(name="352", type="352"),
+        ModuleConfig(name="451", type="451", channels=[analog]),
+    ]
+    async with WagoSimulator.with_modules(451) as plc:
+        hub = Hub(HubConfig(host="127.0.0.1", port=plc.port, modules=modules))
+        with pytest.raises(ValueError, match="only available for counters"):
+            await hub.start()
 
 
 async def test_configured_variant(plc: WagoSimulator) -> None:

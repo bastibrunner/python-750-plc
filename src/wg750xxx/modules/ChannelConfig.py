@@ -19,6 +19,7 @@ class ChannelConfig(BaseModel):
         index (Optional[int]): The index of the channel.
         module_id (Optional[str]): The ID of the parent module.
         update_interval (Optional[int]): The update interval in milliseconds.
+        signed (bool): Show counter readings with a sign, for counters running backwards from 0 (only `wg750xxx.core`).
 
     """
 
@@ -32,6 +33,7 @@ class ChannelConfig(BaseModel):
     index: int | None = Field(description='The index of the channel', default=None)
     module_id: str | None = Field(description='The id of the module', default=None)
     update_interval: int | None = Field(description='The update interval of the module in milliseconds', default=DEFAULT_SCAN_INTERVAL)
+    signed: bool = Field(description='Whether counter readings from 0x80000000 on are negative values', default=False)
 
     @property
     def id(self) -> str:

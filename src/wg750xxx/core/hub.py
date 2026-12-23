@@ -269,6 +269,8 @@ class Hub:
                 _checked_index(config, index)
                 if config.type != channel_class.channel_type:
                     raise ValueError(f'Channel {index} of module {module.index} is configured as {config.type}, but is {channel_class.channel_type}')
+                if config.signed and channel_class is not Counter:
+                    raise ValueError(f'Channel {index} of module {module.index}: signed is only available for counters')
                 if slot.area is Area.DISCRETE and config.device_class == 'event_button':
                     channel_class = ButtonInput
             else:
