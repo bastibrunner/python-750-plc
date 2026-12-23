@@ -22,7 +22,7 @@ class CounterStatusByte:
         self.modbus_connection: ModbusConnection = modbus_connection
 
     def _read(self, bit_index: int) -> bool:
-        """Read a bit from the register via Modbus.
+        """Read a bit of the status byte via Modbus, bit 0 being the least significant.
 
         Args:
             bit_index (int): The bit index to read.
@@ -31,10 +31,8 @@ class CounterStatusByte:
             bool: The value of the bit.
 
         """
-        value = self.modbus_connection.read_input_registers(self.register.address, 1)
-        if hasattr(value, 'bits'):
-            return bool(value.to_bits()[bit_index])
-        return False
+        value = self.modbus_connection.read_input_register(self.register.address, update=True)
+        return bool(value >> bit_index & 1)
 
     @property
     def ack_set_counter(self) -> bool:
