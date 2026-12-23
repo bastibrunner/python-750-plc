@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import contextlib
 from dataclasses import dataclass
 import logging
-from typing import Any, Self
+from typing import Any, Protocol, Self
 
 from wg750xxx.HubConfig import HubConfig
 from wg750xxx.modules.ChannelConfig import ChannelConfig
@@ -15,6 +15,7 @@ from .button import ButtonInput
 from .channel import Channel
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
 from .counter import Counter
+from .dali import DaliBus
 from .exceptions import DiscoveryError, ModbusError
 from .image import Area, ProcessImage, Slot
 from .module import Module, ModuleType, assign_slots
@@ -38,6 +39,18 @@ class _Layout:
     sizes: tuple[int, ...]
 
 
+class _Listener(Protocol):
+    """Something that depends on the process image."""
+
+    slot: Slot
+
+    def refresh(self) -> None:
+        """React to a change."""
+
+    async def finish(self) -> None:
+        """Complete running commands."""
+
+
 class Hub:
     """Connection to a controller.
 
@@ -50,10 +63,12 @@ class Hub:
         if config.update_interval < 1:
             raise ValueError('update_interval must be at least 1 ms')
         self.modules: list[Module] = []
+        # One for every DALI module, in bus order
+        self.dali: list[DaliBus] = []
         self._config = config
         self._client = ModbusClient(config.host, config.port)
         self._image = ProcessImage({})
-        self._channels: dict[tuple[Area, int], Channel] = {}
+        self._listeners: dict[tuple[Area, int], _Listener] = {}
         self._layout: _Layout | None = None
         self._verified_connection = 0
         self._available = False
@@ -98,27 +113,34 @@ class Hub:
                 self._verified_connection = self._client.connections
                 types = self._module_types(self._layout)
                 self._image = ProcessImage(dict(zip(Area, self._layout.sizes, strict=True)))
-                self._channels = {}
+                self._listeners = {}
                 for area in Area:
                     await self._read_area(area)
                 self.modules = self._create_modules(types)
-                self._channels = {(channel.slot.area, channel.slot.address + i): channel for channel in self.channels for i in range(channel.slot.length)}
+                self.dali = [DaliBus(self._image, module.slots[Area.INPUT], module.slots[Area.HOLDING], self._read, self._write) for module in self.modules if module.type.is_dali]
+                listeners: list[_Listener] = [*self.channels, *self.dali]
+                self._listeners = {(listener.slot.area, listener.slot.address + i): listener for listener in listeners for i in range(listener.slot.length)}
         except BaseException:
             self.modules = []
+            self.dali = []
             await self._client.close()
             raise
         if self._config.update_interval > 100 and any(isinstance(channel, ButtonInput) for channel in self.channels):
             log.warning('Buttons are polled every %d ms only, short presses can be missed; use an update_interval of 100 ms or less', self._config.update_interval)
         self._available = True
         self._task = asyncio.create_task(self._poll(), name='wg750xxx poll')
+        for bus in self.dali:
+            bus.start()
 
     async def stop(self) -> None:
         """Complete running commands, stop polling and close the connection."""
         if self._task is not None:
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(STOP_TIMEOUT):
-                    for channel in self.channels:
-                        await channel.finish()
+                    for listener in set(self._listeners.values()):
+                        await listener.finish()
+        for bus in self.dali:
+            await bus.stop()
         task, self._task = self._task, None
         if task is not None:
             task.cancel()
@@ -186,8 +208,8 @@ class Hub:
     def _store(self, area: Area, start: int, values: Sequence[int]) -> None:
         """Update the process image and the affected channels."""
         for address in self._image.update(area, start, values):
-            if channel := self._channels.get((area, address)):
-                channel.refresh()
+            if listener := self._listeners.get((area, address)):
+                listener.refresh()
 
     async def _verify_layout(self) -> None:
         """Make sure after a reconnect that all addresses still belong to the same modules.

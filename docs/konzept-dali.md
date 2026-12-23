@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 23.12.2026. Status: Vorschlag, noch nichts umgesetzt. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 23.12.2026. Status: Teil 1 (Protokoll) ist umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
 
 ## Ziel
 
@@ -70,12 +70,23 @@ Nummern sind in Python wie auf dem Bus: Lampen 0–63, Gruppen und Szenen 0–15
 ### Warteschlange
 
 - Ein Eintrag ist ein vollständiger Vorgang. Befehle, die zweimal gesendet werden müssen, können deshalb nicht unterbrochen werden.
-- Einrichtung nutzt die Makros des Moduls (Wert laden, speichern, wiederholen) statt einzelner Schritte.
+- Werte werden mit den Makros des Moduls eingerichtet (Wert laden, speichern, wiederholen) statt in einzelnen Schritten.
 - Schaltbefehle gehen vor Abfragen. Beim Dimmen zählt nur der letzte noch nicht gesendete Wert derselben Lampe.
 - Fehler des Moduls werden zu Ausnahmen, unerwartete Meldungen zu Ereignissen.
 - Nach einem Verbindungsabbruch wird kein alter Befehl wiederholt.
 
 In OpenHAB wartet jeder Lampenbefehl 2 Sekunden, bevor der nächste gesendet wird. Künftig wartet die Warteschlange nur auf die Bestätigung des Moduls.
+
+### Reaktionszeit
+
+Diese Anforderungen gelten verbindlich und werden durch Tests geprüft:
+
+- **Langsames DALI bremst nichts anderes.** Beim Warten auf eine Bestätigung ist die Modbus-Verbindung frei. Belegt wird sie immer nur für eine einzelne kurze Anfrage. Taster und andere Module werden also im gewohnten Takt weiter abgefragt.
+- **Andere Abfragen bremsen DALI nicht.** Ein DALI-Befehl wartet höchstens auf die eine Modbus-Anfrage, die gerade läuft, nicht auf den ganzen Abfragezyklus.
+- **Licht hat Vorrang.** Schaltbefehle überholen alle wartenden DALI-Abfragen und Einrichtungsbefehle. Sie warten höchstens auf den einen Vorgang, den das Modul gerade ausführt.
+- **Die Bestätigung wird direkt gelesen**, nicht erst mit dem nächsten Abfragezyklus. Sonst würde jeder Befehl um bis zu einen Takt langsamer.
+
+Eine Grenze setzt das Modul selbst: Während es ein langes Makro ausführt, zum Beispiel Lampen neu adressiert, nimmt es keine anderen Befehle an.
 
 ### Zustand der Lampen
 
@@ -141,5 +152,7 @@ Danach lassen sich beide wie jedes andere Licht und jede andere Szene benutzen, 
 Ein rein lesender Test ist bei DALI nicht möglich, denn auch jede Abfrage ist ein geschriebener Befehl. OpenHAB darf dabei nicht gleichzeitig DALI-Befehle senden, sonst stören sich beide. Im Betrieb darf ebenfalls nur ein Programm DALI steuern.
 
 - Das Handbuch widerspricht sich bei der Lage der Parameter für `0x10` (Szene speichern) und `0x11` (Abfragetakt).
+- Beim Zuordnen von Gruppen per Makro `0x01` nennt es eine Adressform, die an sich Gruppen meint. Deshalb werden dafür die normalen Befehle doppelt gesendet.
+- Der zweite Befehl muss innerhalb von 100 ms folgen. Ob das über Modbus immer gelingt, muss gemessen werden.
 - Es beschreibt nicht, wie das Modul meldet, dass eine Lampe nicht antwortet.
 - Wie lange ein Befehl wirklich dauert, muss gemessen werden.

@@ -1,4 +1,4 @@
-"""Exceptions raised by the Modbus client."""
+"""Exceptions of the core."""
 
 
 class ModbusError(Exception):
@@ -18,3 +18,15 @@ class ModbusResponseError(ModbusError):
 
 class DiscoveryError(ModbusError):
     """The modules of the controller are not supported or have changed."""
+
+
+class DaliError(Exception):
+    """The DALI module reported an error, for example a short circuit of the bus."""
+
+
+class DaliTimeoutError(DaliError, TimeoutError):
+    """The DALI module did not confirm a command. It may still be executed."""
+
+
+class DaliNoAnswerError(DaliError):
+    """No lamp has answered a query. For yes/no questions this means no."""

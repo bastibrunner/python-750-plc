@@ -71,7 +71,7 @@ class ModuleType:
         """Return the class of the channels for every area the module uses."""
         if self.name == _COUNTER:
             return {Area.INPUT: Counter}
-        if self.name == _DALI:
+        if self.is_dali:
             return {}
         classes = {
             Area.DISCRETE: DigitalInput,
@@ -80,6 +80,11 @@ class ModuleType:
             Area.HOLDING: UnipolarAnalogOutput if self.name in _UNIPOLAR_OUTPUTS else AnalogOutput,
         }
         return {area: classes[area] for area in self.sizes}
+
+    @property
+    def is_dali(self) -> bool:
+        """Whether this is a DALI master."""
+        return self.name == _DALI
 
     def matches(self, configured: str) -> bool:
         """Whether a module type in the configuration fits this module."""
