@@ -1,6 +1,6 @@
 # Entwurf: neue Datenstruktur mit Prozessabbild
 
-Stand: 23.12.2026. Status: Schritte 1 und 2 sind umgesetzt (`wg750xxx.core`), noch ohne Test an echter Hardware.
+Stand: 23.12.2026. Status: Schritte 1 bis 3 sind umgesetzt (`wg750xxx.core`). Erkennung und digitale Eingänge sind an echter Hardware nur lesend getestet.
 
 ## Warum umbauen?
 
@@ -61,12 +61,12 @@ Das Umrechnen zwischen Wörtern und Werten sind reine Funktionen in einer einzig
 
 | Codec           | Wörter | Verwendung                                 |
 | --------------- | ------ | ------------------------------------------ |
-| `uint16`        | 1      | Standard für analoge Kanäle, wie heute     |
-| `int16`         | 1      | analoge Module mit negativen Werten        |
+| `uint16`        | 1      | derzeit unbenutzt                          |
+| `int16`         | 1      | alle analogen Kanäle                       |
 | `uint32_low`    | 2      | Zähler 750-404, niederwertiges Wort zuerst |
 | `byte_low/high` | 1      | zwei 8-Bit-Kanäle in einem Wort            |
 
-Heute heißt der Kanal `Int16`, liefert aber Werte von 0 bis 65535. Negative Messwerte kommen also falsch an. Welche Module Vorzeichen brauchen, klären wir pro Modul anhand des Handbuchs.
+Bisher hieß der Kanal `Int16`, lieferte aber Werte von 0 bis 65535, negative Messwerte kamen also falsch an. Laut den Handbüchern zu 451, 453, 455, 457, 459, 460, 557 und 559 stehen die Werte im Zweierkomplement, und einpolige Bereiche wie 0–10 V enden bei 32767. Alle analogen Kanäle benutzen deshalb `int16`. Für die übrigen analogen Module ist das angenommen, nicht nachgelesen.
 
 ### Einfache Kanäle
 

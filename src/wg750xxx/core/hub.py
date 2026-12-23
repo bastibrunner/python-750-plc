@@ -12,7 +12,7 @@ from wg750xxx.modules.ChannelConfig import ChannelConfig
 from wg750xxx.modules.ModuleConfig import ModuleConfig
 
 from .button import ButtonInput
-from .channel import Channel, DigitalInput, DigitalOutput
+from .channel import Channel
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
 from .exceptions import DiscoveryError, ModbusError
 from .image import Area, ProcessImage, Slot
@@ -231,8 +231,8 @@ class Hub:
         return modules
 
     def _create_channels(self, module: Module) -> list[Channel]:
-        """Create the channels of a digital module; other modules have none yet."""
-        classes: dict[Area, type[Channel]] = {Area.DISCRETE: DigitalInput, Area.COIL: DigitalOutput}
+        """Create the channels of a module, one for every bit or word."""
+        classes = module.type.channel_classes()
         slots = [Slot(area, slot.address + i) for area, slot in module.slots.items() if area in classes for i in range(slot.length)]
         configs = module.config.channels or []
         if slots and len(configs) > len(slots):
@@ -251,7 +251,7 @@ class Hub:
             else:
                 config = ChannelConfig(type=channel_class.channel_type)
             if 'update_interval' not in config.model_fields_set:
-                update['update_interval'] = 0  # report every change that is polled
+                update['update_interval'] = channel_class.default_update_interval
             update |= {key: value for key, value in channel_class.defaults.items() if getattr(config, key) is None}
             channels.append(channel_class(self._image, slot, config.model_copy(update=update), self._write))
         return channels

@@ -1,7 +1,7 @@
 """Async core: hub, channels, process image and Modbus client."""
 
 from .button import ButtonEvent, ButtonInput
-from .channel import Channel, DigitalInput, DigitalOutput
+from .channel import AnalogInput, AnalogOutput, Channel, DigitalInput, DigitalOutput
 from .client import ModbusClient
 from .codec import INT16, UINT16, UINT32_LOW_FIRST, Codec, get_byte, set_byte
 from .exceptions import (
@@ -18,6 +18,8 @@ __all__ = [
     "INT16",
     "UINT16",
     "UINT32_LOW_FIRST",
+    "AnalogInput",
+    "AnalogOutput",
     "Area",
     "ButtonEvent",
     "ButtonInput",

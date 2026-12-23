@@ -8,6 +8,7 @@ from typing import Any, ClassVar, Self
 
 from wg750xxx.modules.ChannelConfig import ChannelConfig
 
+from .codec import INT16
 from .image import ProcessImage, Slot
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,8 @@ class Channel:
     """
 
     channel_type: ClassVar[str]
+    # Milliseconds, used if the configuration sets no update interval; 0 reports every change
+    default_update_interval: ClassVar[int] = 0
     # Used for fields missing in the configuration; not evaluated by the channel
     defaults: ClassVar[dict[str, str]] = {}
 
@@ -130,3 +133,49 @@ class DigitalOutput(Channel):
         if value not in (True, False):
             raise ValueError(f'Value must be True or False, got {value!r}')
         await self._write(self.slot, [value])
+
+
+class AnalogInput(Channel):
+    """Analog input with the number reported by the module.
+
+    The scale depends on the module and its settings, for example 0.1 °C per digit
+    or 0 to 32767 for 0 to 10 V.
+    """
+
+    channel_type = 'Int16 In'
+    default_update_interval = 1000
+    defaults: ClassVar[dict[str, str]] = {'platform': 'number', 'device_class': 'number', 'value_template': '{{ value | int }}'}
+
+    @property
+    def value(self) -> int:
+        """Last known value from -32768 to 32767."""
+        return INT16.decode(self._image.get(self.slot))
+
+
+class AnalogOutput(Channel):
+    """Analog output with the number expected by the module."""
+
+    channel_type = 'Int16 Out'
+    default_update_interval = 1000
+    defaults: ClassVar[dict[str, str]] = {'platform': 'number', 'device_class': 'number', 'value_template': '{{ value | int }}'}
+    minimum = INT16.minimum
+    maximum = INT16.maximum
+
+    @property
+    def value(self) -> int:
+        """Last known value."""
+        return INT16.decode(self._image.get(self.slot))
+
+    async def write(self, value: int) -> None:
+        """Set the output and wait until the controller has confirmed it."""
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError(f'Value must be an integer, got {value!r}')
+        if not self.minimum <= value <= self.maximum:
+            raise ValueError(f'Value must be between {self.minimum} and {self.maximum}, got {value}')
+        await self._write(self.slot, INT16.encode(value))
+
+
+class UnipolarAnalogOutput(AnalogOutput):
+    """Analog output of a module without negative range, such as 0 to 10 V."""
+
+    minimum = 0

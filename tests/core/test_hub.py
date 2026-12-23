@@ -69,7 +69,7 @@ async def test_discovery(hub: Hub) -> None:
     names = ["352", "559", "DO", "DI", "459", "641", "DO", "DI"]
     assert [module.name for module in hub.modules] == names
     assert [module.index for module in hub.modules] == list(range(8))
-    assert [len(module.channels) for module in hub.modules] == [0, 0, 4, 4, 0, 0, 16, 2]
+    assert [len(module.channels) for module in hub.modules] == [0, 4, 4, 4, 4, 0, 16, 2]
     output, button = hub.modules[6].channels[3], hub.modules[7].channels[1]
     assert isinstance(output, DigitalOutput)
     assert isinstance(button, DigitalInput)

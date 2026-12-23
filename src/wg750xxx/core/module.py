@@ -6,7 +6,14 @@ from typing import Self
 
 from wg750xxx.modules.ModuleConfig import ModuleConfig
 
-from .channel import Channel
+from .channel import (
+    AnalogInput,
+    AnalogOutput,
+    Channel,
+    DigitalInput,
+    DigitalOutput,
+    UnipolarAnalogOutput,
+)
 from .image import Area, Slot
 
 # Item numbers with the same number of input and output words
@@ -20,6 +27,12 @@ _WORDS: dict[tuple[int, int], tuple[int, ...]] = {
     (3, 3): (404, 641),
 }
 WORDS = {item: words for words, items in _WORDS.items() for item in items}
+
+# Modules that exchange commands and answers instead of plain values
+_DIALOG = {'404', '641'}
+
+# Output modules for 0-10 V, 0-20 mA or 4-20 mA
+_UNIPOLAR_OUTPUTS = {'550', '552', '553', '554', '555', '559'}
 
 # Item numbers that may be used for digital modules in the configuration
 _DIGITAL_ALIASES = {'DI': {'400', '401', '405', '406', '410', '411', '412', '427', '438'}}
@@ -52,6 +65,18 @@ class ModuleType:
             sizes = {area: size for area, size in ((Area.INPUT, inputs), (Area.HOLDING, outputs)) if size}
             return cls(str(identifier), sizes)
         return cls(str(identifier), {}, known=False)
+
+    def channel_classes(self) -> dict[Area, type[Channel]]:
+        """Return the class of the channels for every area the module uses."""
+        if self.name in _DIALOG:
+            return {}
+        classes = {
+            Area.DISCRETE: DigitalInput,
+            Area.COIL: DigitalOutput,
+            Area.INPUT: AnalogInput,
+            Area.HOLDING: UnipolarAnalogOutput if self.name in _UNIPOLAR_OUTPUTS else AnalogOutput,
+        }
+        return {area: classes[area] for area in self.sizes}
 
     def matches(self, configured: str) -> bool:
         """Whether a module type in the configuration fits this module."""
