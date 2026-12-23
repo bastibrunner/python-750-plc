@@ -197,7 +197,7 @@ class Bytes(RegisterProtocol):
         """
         return ''.join([f'{b:08b}' for b in self._bytes])
 
-    def to_int(self, byteorder: Literal['little', 'big']='big') -> int:
+    def to_int(self, byteorder: Literal['little', 'big']='little') -> int:
         """Return the byte register as an integer.
 
         Args:

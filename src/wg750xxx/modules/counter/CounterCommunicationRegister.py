@@ -41,7 +41,7 @@ class CounterCommunicationRegister:
         """
         register_subset = self.input_register[1:3]
         bytes_instance = register_subset.to_bytes()
-        return bytes_instance.to_int()
+        return bytes_instance.to_int(byteorder='big')
 
     @value.setter
     def value(self, value: int) -> None:

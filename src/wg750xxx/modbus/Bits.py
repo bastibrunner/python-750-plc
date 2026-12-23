@@ -184,17 +184,17 @@ class Bits(RegisterProtocol):
         """
         return ''.join([f'{b:016b}' for b in self._bits])
 
-    def to_int(self, bitorder: Endianness = 'big') -> int:
+    def to_int(self, byteorder: Endianness = 'big') -> int:
         """Return the bit register as an integer.
 
         Args:
-            bitorder (Literal["big", "little"]): Bit order for conversion.
+            byteorder (Literal["big", "little"]): Byte order for conversion.
 
         Returns:
             int: Integer value.
 
         """
-        return self.to_bytes(bitorder=bitorder).to_int()
+        return self.to_bytes().to_int(byteorder=byteorder)
 
     def to_bits(self, wordorder: Endianness = 'big', byteorder: Endianness = 'big', bitorder: Endianness = 'big') -> Any:
         """Return the bit register as a Bits register (self)."""
@@ -240,8 +240,6 @@ class Bits(RegisterProtocol):
             Words: Words register.
 
         """
-        if wordorder != self._wordorder:
-            raise ValueError('Setting wordorder is not supported for Bits.')
         padding = (16 - len(self._bits) % 16) % 16
         padded_bits = np.pad(self._bits, (0, padding), mode='constant', constant_values=0)
         words_list = []

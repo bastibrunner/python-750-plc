@@ -11,7 +11,7 @@ class Register:
     Provides memoryview-backed, stride-aware, endianness-aware access and conversion.
     """
 
-    def __init__(self, buffer: memoryview, offset: int = 0, length: Optional[int] = None, *, stride: int = 2, endianness: Endianness = Endianness.BIG) -> None:
+    def __init__(self, buffer: memoryview, offset: int = 0, length: Optional[int] = None, *, stride: int = 16, endianness: Endianness = Endianness.BIG) -> None:
         """Initialize the Register view."""
         self._buffer = buffer
         self._offset = offset

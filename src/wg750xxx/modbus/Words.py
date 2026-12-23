@@ -194,7 +194,7 @@ class Words(RegisterProtocol):
             int: Integer value.
 
         """
-        return self.to_bytes(byteorder).to_int()
+        return self.to_bytes(byteorder=byteorder).to_int(byteorder='little')
 
     def to_bits(self, wordorder: Endianness = 'big', byteorder: str='little', bitorder: Endianness = 'big') -> Any:
         """Return the word register as a Bits register.

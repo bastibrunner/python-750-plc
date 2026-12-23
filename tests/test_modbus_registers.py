@@ -207,10 +207,10 @@ def test_bits_to_int_method_with_byte_order():
     )
 
     # Convert the bits to an integer with the correct byte order
-    int_instance = bits_instance.to_int(bitorder="big")
+    int_instance = bits_instance.to_int(byteorder="big")
     assert isinstance(int_instance, int)
     assert int_instance == 0b0011100111100101
-    int_instance = bits_instance.to_int(bitorder="little")
+    int_instance = bits_instance.to_int(byteorder="little")
     assert isinstance(int_instance, int)
     assert int_instance == 0b1110010100111001
 
