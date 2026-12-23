@@ -108,3 +108,21 @@ def test_all_uses_broadcast_address(
     assert write.call_args.args[0].d1 == 0xFE
     module.all.commands.go_to_scene(0)
     assert write.call_args.args[0].d1 == 0xFF
+
+
+@pytest.mark.parametrize(
+    ("method", "responses", "expected"),
+    [
+        ("get_groups", {192: 0b10000001, 193: 0b10000001}, [0, 7, 8, 15]),
+        ("get_direct_address", {194: 0x12, 195: 0x34, 196: 0x56}, 0x123456),
+    ],
+)
+def test_multi_byte_queries(
+    method: str, responses: dict[int, int], expected: object
+) -> None:
+    """Answers spread over several commands are combined in the right order."""
+    register = MagicMock()
+    register.write.side_effect = lambda message, **_: MagicMock(
+        dali_response=responses[message.d0]
+    )
+    assert getattr(DaliChannelSetup(5, register), method)() == expected

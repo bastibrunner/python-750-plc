@@ -191,7 +191,7 @@ class DaliChannelSetup(DaliChannelBase):
 
         """
         groups = [i for bit, i in iterate_bits(self._read_command(192)) if bit]
-        groups.extend([i for bit, i in iterate_bits(self._read_command(193)) if bit])
+        groups.extend([8 + i for bit, i in iterate_bits(self._read_command(193)) if bit])
         return groups
 
     def get_direct_address(self) -> int:
@@ -204,7 +204,7 @@ class DaliChannelSetup(DaliChannelBase):
         high_byte = self._read_command(194)
         middle_byte = self._read_command(195)
         low_byte = self._read_command(196)
-        return high_byte << 24 | middle_byte << 16 | low_byte
+        return high_byte << 16 | middle_byte << 8 | low_byte
 
     def get_application_specific_extension_commands(self, extension_command: int) -> int:
         """Get application-specific extension commands from the DALI channel.
