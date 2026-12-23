@@ -4,6 +4,7 @@ from .button import ButtonEvent, ButtonInput
 from .channel import AnalogInput, AnalogOutput, Channel, DigitalInput, DigitalOutput
 from .client import ModbusClient
 from .codec import INT16, UINT16, UINT32_LOW_FIRST, Codec, get_byte, set_byte
+from .counter import Counter
 from .exceptions import (
     DiscoveryError,
     ModbusConnectionError,
@@ -25,6 +26,7 @@ __all__ = [
     "ButtonInput",
     "Channel",
     "Codec",
+    "Counter",
     "DigitalInput",
     "DigitalOutput",
     "DiscoveryError",

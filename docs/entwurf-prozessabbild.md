@@ -1,6 +1,6 @@
 # Entwurf: neue Datenstruktur mit Prozessabbild
 
-Stand: 23.12.2026. Status: Schritte 1 bis 3 sind umgesetzt (`wg750xxx.core`). Erkennung und digitale Eingänge sind an echter Hardware nur lesend getestet.
+Stand: 23.12.2026. Status: Schritte 1 bis 4 sind umgesetzt (`wg750xxx.core`). Erkennung, digitale und analoge Eingänge sind an echter Hardware nur lesend getestet.
 
 ## Warum umbauen?
 
@@ -94,7 +94,9 @@ level = await lamp.query_level()
 3. Ein Timeout betrifft nur diesen Befehl, der nächste läuft normal weiter.
 4. Meldet DALI von sich aus etwas, wird es als Ereignis zugestellt. Heute führt das zu einem `DaliError`.
 
-Der Poller überspringt die Wörter dieser Module, damit beide sich nicht in die Quere kommen. Andere Module laufen weiter, während DALI wartet, weil die Verbindung nur für einzelne Anfragen belegt ist und nicht für den ganzen Dialog.
+Der Zähler braucht keine eigene Aufgabe: Den Zählerstand liest der Poller mit, und Befehle laufen nacheinander unter einer Sperre. Solange das Bit „Zähler setzen“ an ist, steht der Zähler. Deshalb wird es auch nach einem Verbindungsabbruch sicher zurückgenommen.
+
+Die Wörter des DALI-Moduls überspringt der Poller, damit beide sich nicht in die Quere kommen. Andere Module laufen weiter, während DALI wartet, weil die Verbindung nur für einzelne Anfragen belegt ist und nicht für den ganzen Dialog.
 
 Zusätzlich gilt für DALI:
 

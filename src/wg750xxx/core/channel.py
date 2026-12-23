@@ -75,6 +75,9 @@ class Channel:
     def interrupt(self) -> None:
         """React to the loss of the connection. Called by the hub."""
 
+    async def finish(self) -> None:
+        """Complete running commands. Called by the hub before it stops."""
+
     def close(self) -> None:
         """Stop all timers. Called by the hub."""
         if self._timer is not None:

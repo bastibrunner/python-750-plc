@@ -14,11 +14,15 @@ from wg750xxx.modules.ModuleConfig import ModuleConfig
 from .button import ButtonInput
 from .channel import Channel
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
+from .counter import Counter
 from .exceptions import DiscoveryError, ModbusError
 from .image import Area, ProcessImage, Slot
 from .module import Module, ModuleType, assign_slots
 
 log = logging.getLogger(__name__)
+
+# Seconds to wait for running commands when stopping
+STOP_TIMEOUT = 2.0
 
 # Start and length of the blocks with the module identifiers; the first entry is the coupler
 _IDENTIFIER_BLOCKS = ((0x2030, 65), (0x2031, 64), (0x2032, 64), (0x2033, 63))
@@ -98,7 +102,7 @@ class Hub:
                 for area in Area:
                     await self._read_area(area)
                 self.modules = self._create_modules(types)
-                self._channels = {(channel.slot.area, channel.slot.address): channel for channel in self.channels}
+                self._channels = {(channel.slot.area, channel.slot.address + i): channel for channel in self.channels for i in range(channel.slot.length)}
         except BaseException:
             self.modules = []
             await self._client.close()
@@ -109,7 +113,12 @@ class Hub:
         self._task = asyncio.create_task(self._poll(), name='wg750xxx poll')
 
     async def stop(self) -> None:
-        """Stop polling and close the connection."""
+        """Complete running commands, stop polling and close the connection."""
+        if self._task is not None:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(STOP_TIMEOUT):
+                    for channel in self.channels:
+                        await channel.finish()
         task, self._task = self._task, None
         if task is not None:
             task.cancel()
@@ -155,6 +164,15 @@ class Hub:
         """Read an area and report changes. The lock must be held."""
         if size := self._image.size(area):
             self._store(area, 0, await self._client.read(area, 0, size))
+
+    async def _read(self, slot: Slot) -> list[int]:
+        """Read a slot now, without waiting for the next poll."""
+        async with self._lock:
+            if self._task is None:
+                raise RuntimeError('Hub is not running')
+            await self._verify_layout()
+            self._store(slot.area, slot.address, await self._client.read(slot.area, slot.address, slot.length))
+            return self._image.get(slot)
 
     async def _write(self, slot: Slot, values: Sequence[int]) -> None:
         """Write a slot and report the change once the controller has confirmed it."""
@@ -231,9 +249,14 @@ class Hub:
         return modules
 
     def _create_channels(self, module: Module) -> list[Channel]:
-        """Create the channels of a module, one for every bit or word."""
+        """Create the channels of a module: one for a counter, otherwise one for every bit or word."""
         classes = module.type.channel_classes()
-        slots = [Slot(area, slot.address + i) for area, slot in module.slots.items() if area in classes for i in range(slot.length)]
+        extra: dict[str, Any] = {}
+        if classes.get(Area.INPUT) is Counter:
+            slots = [module.slots[Area.INPUT]]
+            extra = {'output': module.slots[Area.HOLDING], 'read': self._read}
+        else:
+            slots = [Slot(area, slot.address + i) for area, slot in module.slots.items() if area in classes for i in range(slot.length)]
         configs = module.config.channels or []
         if slots and len(configs) > len(slots):
             raise ValueError(f'Module {module.index} has {len(slots)} channels, but {len(configs)} are configured')
@@ -253,7 +276,7 @@ class Hub:
             if 'update_interval' not in config.model_fields_set:
                 update['update_interval'] = channel_class.default_update_interval
             update |= {key: value for key, value in channel_class.defaults.items() if getattr(config, key) is None}
-            channels.append(channel_class(self._image, slot, config.model_copy(update=update), self._write))
+            channels.append(channel_class(self._image, slot, config.model_copy(update=update), self._write, **extra))
         return channels
 
 

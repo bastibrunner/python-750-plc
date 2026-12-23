@@ -14,6 +14,7 @@ from .channel import (
     DigitalOutput,
     UnipolarAnalogOutput,
 )
+from .counter import Counter
 from .image import Area, Slot
 
 # Item numbers with the same number of input and output words
@@ -28,14 +29,14 @@ _WORDS: dict[tuple[int, int], tuple[int, ...]] = {
 }
 WORDS = {item: words for words, items in _WORDS.items() for item in items}
 
-# Modules that exchange commands and answers instead of plain values
-_DIALOG = {'404', '641'}
+_COUNTER = '404'
+_DALI = '641'
 
 # Output modules for 0-10 V, 0-20 mA or 4-20 mA
 _UNIPOLAR_OUTPUTS = {'550', '552', '553', '554', '555', '559'}
 
-# Item numbers that may be used for digital modules in the configuration
-_DIGITAL_ALIASES = {'DI': {'400', '401', '405', '406', '410', '411', '412', '427', '438'}}
+# Other names that may be used in the configuration; the controller does not report variants
+_ALIASES = {_COUNTER: {'404_001', '404_004'}, 'DI': {'400', '401', '405', '406', '410', '411', '412', '427', '438'}}
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,9 @@ class ModuleType:
 
     def channel_classes(self) -> dict[Area, type[Channel]]:
         """Return the class of the channels for every area the module uses."""
-        if self.name in _DIALOG:
+        if self.name == _COUNTER:
+            return {Area.INPUT: Counter}
+        if self.name == _DALI:
             return {}
         classes = {
             Area.DISCRETE: DigitalInput,
@@ -80,7 +83,7 @@ class ModuleType:
 
     def matches(self, configured: str) -> bool:
         """Whether a module type in the configuration fits this module."""
-        return configured == self.name or configured in _DIGITAL_ALIASES.get(self.name, ())
+        return configured == self.name or configured in _ALIASES.get(self.name, ())
 
 
 @dataclass
