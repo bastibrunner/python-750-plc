@@ -62,7 +62,8 @@ class LampStatus:
 class LampInfo:
     """Fixed properties of a lamp."""
 
-    # Version of the DALI standard and type of the device as numbers of the standard; 6 is LED
+    # Version of the DALI standard and type of the device as numbers of the standard: version
+    # 8 is 2.0, type 6 is LED
     version: int
     device_type: int
     # Random address used to assign the numbers

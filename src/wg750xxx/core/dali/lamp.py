@@ -96,7 +96,7 @@ class Dimmable(ABC):
     async def blink(self, times: int = 5) -> None:
         """Blink once per second to find a lamp, then return to the brightness before.
 
-        The module may not execute other commands meanwhile, so no light can be switched.
+        The module executes nothing else meanwhile, so no light can be switched.
         """
         if not 1 <= times <= 255:
             raise ValueError('Lamps can blink 1 to 255 times')
@@ -112,7 +112,7 @@ class Dimmable(ABC):
                 lamp.end_change(change, None, fades=False)
                 if untouched and before is not None:
                     restore.append((lamp, before, lamp.change))
-        # The manual does not say whether the module confirms at the beginning or the end
+        # The module 750-641 with software 7 confirms at the end; make sure that others are done as well
         await asyncio.sleep(start + times * _BLINK_TIME - loop.time())
         for lamp, before, change in restore:
             if lamp.change != change:

@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 26.12.2026. Status: Teil 1 bis 4 (Protokoll, Lampen, Gruppen und Szenen, Einrichtung und Diagnose) sind umgesetzt. Teil 1 bis 3 sind an der echten Anlage geprüft, Teil 4 nur in der Simulation. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 26.12.2026. Status: Teil 1 bis 4 (Protokoll, Lampen, Gruppen und Szenen, Einrichtung und Diagnose) sind umgesetzt. Teil 1 bis 3 sind an der echten Anlage geprüft, von Teil 4 Auslesen, Blinken und Dimmzeit, der Rest nur in der Simulation. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
 
 ## Ziel
 
@@ -117,7 +117,7 @@ Home Assistant braucht zu jeder Lampe den aktuellen Zustand, auch nach Gruppen- 
 - **Modul (`dali.setup`):** neue Lampen anlernen, bereits nummerierte Lampen suchen, Nummer ändern oder löschen, Lampen mit gleicher Nummer trennen, alle neu nummerieren, Version.
 - **Bestätigung:** Was Nummern oder Einstellungen verlieren kann, verlangt `confirm=True`.
 - **Nach einer Neunummerierung** werden die betroffenen Lampen neu gelesen, denn eine Nummer kann danach zu einer anderen Lampe gehören. Verschwundene Lampen bleiben als „nicht erreichbar“ erhalten.
-- **Licht wartet:** Während das Modul Nummern vergibt oder Lampen blinken lässt, nimmt es wahrscheinlich keine Schaltbefehle an.
+- **Licht wartet:** Während das Modul Lampen blinken lässt, nimmt es keine Schaltbefehle an. Bei der Nummernvergabe ist das wahrscheinlich genauso.
 
 Nicht als eigene Funktion gibt es: Szene aus der aktuellen Helligkeit per Makro `0x10` (dafür `scene.store_current()`), Abfragetakte (`0x11`, `0x15`), Sensoren (`0x13`, `0x14`, `0x16`), DALI/DSI-Umschaltung (`0x0E`), das Modul-Reset (`0x0F`, unklar, für welche Lampen es gilt) und gerätespezifische Befehle (`0x12`). Sie lassen sich mit `dali.bus.send(macro(...))` direkt senden.
 
@@ -183,13 +183,16 @@ Am 25.12.2026 wurde zunächst nur abgefragt. 16 Lampen (Adressen 0 bis 15) haben
 - **Ausgänge zurücklesen:** Der Buskoppler liefert bis zu 15 ms nach dem Schreiben noch die alten Werte. Das betrifft alle Ausgänge. Der Hub ignoriert zurückgelesene Werte deshalb 100 ms lang.
 - **Schalten und Dimmen** wurden am 26.12.2026 mit Lampe 15 geprüft: 100 %, 50 %, aus und wieder ein mit der letzten Helligkeit. Das Modul bestätigt nach 60 bis 180 ms. Der Befehl „aus“ wirkt sofort, sonst dimmt die Lampe etwa 1 s lang mit ihrer gespeicherten Dimmzeit. Der Hub meldet dabei nur den Zielwert, keine Zwischenwerte.
 - **Gruppen und Szenen** wurden am 26.12.2026 mit Lampe 15, Gruppe 5 und Szene 15 geprüft: speichern, schalten, abrufen und wieder löschen. Jede Einstellung war beim ersten Versuch gespeichert. Der wiederholte Befehl war 63 bis 75 ms nach dem ersten bestätigt, also innerhalb der erlaubten 100 ms. Szenenwerte speichert das Makro `0x01`, ohne die Lampe zu schalten. Das Speichern der Szene dauerte knapp 4 s, weil dabei alle Lampen geprüft werden und im Hintergrund noch die Szenen gelesen wurden.
+- **Auslesen** aller Einstellungen und Statuswerte klappt bei allen 16 Lampen. Es sind LED-Geräte nach DALI 2.0. Die Langadressen folgen in Viererblöcken aufeinander (0–3, 4–7, 8–11, 12–15), vermutlich sind es also vier Geräte mit je vier Kanälen.
+- **Blinken** (dreimal, Lampe 15) bestätigt das Modul erst am Ende, nach 2,9 s. Solange führt es nichts anderes aus. Danach steht die Lampe auf der kleinsten Helligkeit, `blink()` stellt die vorherige wieder her.
+- **Dimmzeit** wurde mit dem Makro `0x01` auf 2 s und zurück auf 1 s gestellt. Beide Male war der erste Versuch gespeichert, und die Lampe dimmte passend dazu. Das Makro dauert etwa 0,15 s.
 
 ## Am echten Modul noch zu klären
 
 Auch Abfragen sind geschriebene Befehle. OpenHAB darf dabei nicht gleichzeitig DALI-Befehle senden, sonst stören sich beide. Im Betrieb darf ebenfalls nur ein Programm DALI steuern.
 
 - Gruppen und Szenen mit mehreren Lampen gleichzeitig.
-- Alles aus Teil 4. Offen ist vor allem, ob das Modul das Blinken am Anfang oder am Ende bestätigt, wie lange die Nummernvergabe dauert und ob dabei Licht geschaltet werden kann.
+- Grenzwerte, Zurücksetzen und die Nummernvergabe. Offen ist vor allem, wie lange die Nummernvergabe dauert.
 - Für „Ersetze Kurzadresse“ (`0x04`) nennt das Handbuch wieder eine Adressform, die an sich Gruppen meint. Verwendet wird die Form für einzelne Lampen, das Ergebnis wird geprüft.
 - Das Handbuch widerspricht sich bei der Lage der Parameter für `0x10` (Szene speichern) und `0x11` (Abfragetakt).
 - Beim Zuordnen von Gruppen per Makro `0x01` nennt es eine Adressform, die an sich Gruppen meint. Deshalb werden dafür die normalen Befehle doppelt gesendet, was zuverlässig funktioniert hat.
