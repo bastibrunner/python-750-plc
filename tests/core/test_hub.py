@@ -393,3 +393,14 @@ async def test_options_of_inputs(options: dict[str, bool]) -> None:
         hub = Hub(HubConfig(host="127.0.0.1", port=plc.port, modules=modules))
         with pytest.raises(ValueError, match="only available for"):
             await hub.start()
+
+
+async def test_outdated_readback_is_ignored() -> None:
+    """The coupler returns the old value of an output for some milliseconds after writing."""
+    async with WagoSimulator.with_modules(559) as plc, Hub(config(plc)) as hub:
+        slot = Slot(Area.HOLDING, 0)
+        await hub._write(slot, [5])
+        assert await hub._read(slot) == [5]
+        # Changes by others are seen as soon as the own value has settled
+        plc.holding[0] = 7
+        await wait_for(lambda: hub._image.get(slot) == [7])

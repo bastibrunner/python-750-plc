@@ -6,6 +6,7 @@ and the network. Modules can react to written outputs with the on_write hook.
 
 import asyncio
 from collections.abc import Callable
+import time
 from typing import Self
 
 READ_LIMITS = {1: 2000, 2: 2000, 3: 125, 4: 125}
@@ -57,6 +58,9 @@ class WagoSimulator:
         self.requests: list[tuple[int, int, int]] = []  # function, address, count
         self.connections = 0
         self.max_parallel = 0
+        # Like the real coupler, outputs are read back with their old values for a while
+        self.readback_delay = 0.015
+        self._outdated: list[tuple[float, list[bool], list[int]]] = []
         self.delays: list[float] = []  # seconds, one entry per coming request
         self._parallel = 0
         self._server: asyncio.Server | None = None
@@ -168,14 +172,17 @@ class WagoSimulator:
             data = b"".join(word.to_bytes(2) for word in words)
         return bytes([function, len(data)]) + data
 
-    @staticmethod
     def _select(
-        address: int, count: int, inputs: list[int], outputs: list[int]
+        self, address: int, count: int, inputs: list[int], outputs: list[int]
     ) -> list[int]:
         """Select inputs, or outputs from address 512 on."""
         source = inputs
         if address >= OUTPUT_READ_OFFSET:
             source, address = outputs, address - OUTPUT_READ_OFFSET
+            now = time.monotonic()
+            self._outdated = [entry for entry in self._outdated if entry[0] > now]
+            if self._outdated:
+                source = self._outdated[0][1 if outputs is self.coils else 2]
         if address + count > len(source):
             raise ModbusFault(ILLEGAL_ADDRESS)
         return source[address : address + count]
@@ -187,6 +194,8 @@ class WagoSimulator:
         target = self.coils if function == 15 else self.holding
         if address + count > len(target):
             raise ModbusFault(ILLEGAL_ADDRESS)
+        visible = time.monotonic() + self.readback_delay
+        self._outdated.append((visible, self.coils.copy(), self.holding.copy()))
         data = pdu[6:]
         if function == 15:
             value = int.from_bytes(data, "little")

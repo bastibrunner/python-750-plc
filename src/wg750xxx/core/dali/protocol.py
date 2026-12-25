@@ -174,9 +174,14 @@ class Request:
         d0, d1, d2, d3, d4 = self.data
         return [d0 << 8 | control, d2 << 8 | d1, d4 << 8 | d3]
 
+    @property
+    def is_macro(self) -> bool:
+        """Whether the module executes the request on its own."""
+        return self.data[4] != 0
+
     def is_answered_by(self, answer: 'Answer') -> bool:
-        """Whether a message can be the answer; only standard queries return the address."""
-        return self.has_answer and (self.data[4] != 0 or answer.address == self.data[1])
+        """Whether a message is the answer of a lamp, which contains the address."""
+        return self.has_answer and not self.is_macro and answer.address == self.data[1]
 
 
 @dataclass(frozen=True)

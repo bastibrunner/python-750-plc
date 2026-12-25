@@ -39,6 +39,7 @@ class DaliModule:
         self.holding = holding
         self.lamps: dict[int, Lamp] = {}
         self.delay = 0.002
+        self.answer_delay = 0.002  # from the confirmation to the answer of a lamp
         self.stuck = False
         self.errors = 0
         self.log: list[tuple[int, ...]] = []
@@ -96,7 +97,8 @@ class DaliModule:
             self._standard(data[0], d1)
         self._previous = (data, asyncio.get_running_loop().time())
         self.status = (self.status ^ TRANSMIT) & ~INIT & 0x07 | self.errors
-        self._send_next()
+        # Lamps answer after the confirmation
+        asyncio.get_running_loop().call_later(self.answer_delay, self._send_next)
 
     def _send_next(self) -> None:
         """Send a message after the last one was accepted."""
@@ -207,7 +209,18 @@ class DaliModule:
                 for number, lamp in self.lamps.items()
                 if first <= number < first + 32 and tests[code // 2](lamp)
             )
-            d0, *rest = bits.to_bytes(4, "little")
-            self._messages.append((d0, 0, *rest))
+            self._answer_macro(*bits.to_bytes(4, "little"))
         elif code == 0x17:
-            self._messages.append((0, 0, 0, 7, 3))
+            self._answer_macro(0xFF, 0xFF, 7, 4)
+
+    def _answer_macro(self, d0: int, d2: int, d3: int, d4: int) -> None:
+        """Answer together with the confirmation and without a message of its own.
+
+        The manual does not say so, but the real module does it like this.
+        """
+        start = self.inputs
+        self.plc.inputs[start : start + 3] = [
+            d0 << 8 | self.status,
+            d2 << 8,
+            d4 << 8 | d3,
+        ]

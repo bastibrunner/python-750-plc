@@ -60,6 +60,7 @@ async def test_read_special(client: ModbusClient, plc: WagoSimulator) -> None:
 
 async def test_write(client: ModbusClient, plc: WagoSimulator) -> None:
     """Outputs are written from address 0 on and can be read back."""
+    plc.readback_delay = 0
     words = list(range(1000, 1200))
     before = plc.holding.copy()
     await client.write(Area.HOLDING, 10, words)

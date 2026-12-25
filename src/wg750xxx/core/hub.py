@@ -25,6 +25,9 @@ log = logging.getLogger(__name__)
 
 # Seconds to wait for running commands when stopping
 STOP_TIMEOUT = 2.0
+# Seconds after writing in which outputs may still be read back with their old value;
+# up to 15 ms were measured
+READBACK_DELAY = 0.1
 
 # Start and length of the blocks with the module identifiers; the first entry is the coupler
 _IDENTIFIER_BLOCKS = ((0x2030, 65), (0x2031, 64), (0x2032, 64), (0x2033, 63))
@@ -70,6 +73,8 @@ class Hub:
         self._client = ModbusClient(config.host, config.port)
         self._image = ProcessImage({})
         self._listeners: dict[tuple[Area, int], _Listener] = {}
+        # Outputs written just now, with the time from which they can be read back
+        self._written: dict[tuple[Area, int], tuple[int, float]] = {}
         self._layout: _Layout | None = None
         self._verified_connection = 0
         self._available = False
@@ -128,6 +133,7 @@ class Hub:
                 types = self._module_types(self._layout)
                 self._image = ProcessImage(dict(zip(Area, self._layout.sizes, strict=True)))
                 self._listeners = {}
+                self._written = {}
                 for area in Area:
                     await self._read_area(area)
                 self.modules = self._create_modules(types)
@@ -207,7 +213,7 @@ class Hub:
     async def _read_area(self, area: Area) -> None:
         """Read an area and report changes. The lock must be held."""
         if size := self._image.size(area):
-            self._store(area, 0, await self._client.read(area, 0, size))
+            await self._fetch(area, 0, size)
 
     async def _read(self, slot: Slot) -> list[int]:
         """Read a slot now, without waiting for the next poll."""
@@ -215,7 +221,7 @@ class Hub:
             if self._task is None:
                 raise RuntimeError('Hub is not running')
             await self._verify_layout()
-            self._store(slot.area, slot.address, await self._client.read(slot.area, slot.address, slot.length))
+            await self._fetch(slot.area, slot.address, slot.length)
             return self._image.get(slot)
 
     async def _write(self, slot: Slot, values: Sequence[int]) -> None:
@@ -225,7 +231,20 @@ class Hub:
                 raise RuntimeError('Hub is not running')
             await self._verify_layout()
             await self._client.write(slot.area, slot.address, values)
+            settled = asyncio.get_running_loop().time() + READBACK_DELAY
+            for offset, value in enumerate(values):
+                self._written[slot.area, slot.address + offset] = (value, settled)
             self._store(slot.area, slot.address, values)
+
+    async def _fetch(self, area: Area, start: int, length: int) -> None:
+        """Read values, except for outputs written just now, which are still read back with their old value."""
+        now = asyncio.get_running_loop().time()
+        values = list(await self._client.read(area, start, length))
+        self._written = {key: entry for key, entry in self._written.items() if entry[1] > now}
+        for (written_area, address), (value, _) in self._written.items():
+            if written_area is area and start <= address < start + length:
+                values[address - start] = value
+        self._store(area, start, values)
 
     def _store(self, area: Area, start: int, values: Sequence[int]) -> None:
         """Update the process image and the affected channels."""

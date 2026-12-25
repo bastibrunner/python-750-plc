@@ -269,6 +269,9 @@ class DaliBus:
                 continue
             if not (status ^ control) & _TRANSMIT:
                 confirmed = confirmed or now
+                if request.has_answer and request.is_macro:
+                    # Unlike the answer of a lamp it is there at once and not announced
+                    answer = Answer.from_words(words)
                 if not request.has_answer or answer is not None or now - confirmed > self.ANSWER_TIMEOUT:
                     break
             elif now - start > request.timeout:
@@ -343,7 +346,7 @@ def _resolve(entry: _Entry, result: Answer | Exception | None) -> None:
 
 def _is_for_other_lamp(request: Request | None, address: Address) -> bool:
     """Whether a request concerns a single lamp other than this one."""
-    if request is None or request.data[4]:
+    if request is None or request.is_macro:
         return False
     other = Address(request.data[1] & 0xFE)
     return other.is_lamp and other != address
