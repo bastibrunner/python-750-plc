@@ -167,12 +167,12 @@ Am 25.12.2026 wurde zunächst nur abgefragt. 16 Lampen (Adressen 0 bis 15) haben
 - **Dauer** einer Abfrage mit Antwort: im Mittel 99 ms, höchstens 162 ms. Der Start dauert 8 s, nach 43 s sind auch alle Szenen bekannt. Die Abfrage der Taster lief dabei im Mittel weiter alle 100 ms, höchstens lagen 143 ms dazwischen.
 - **Ausgänge zurücklesen:** Der Buskoppler liefert bis zu 15 ms nach dem Schreiben noch die alten Werte. Das betrifft alle Ausgänge. Der Hub ignoriert zurückgelesene Werte deshalb 100 ms lang.
 - **Schalten und Dimmen** wurden am 26.12.2026 mit Lampe 15 geprüft: 100 %, 50 %, aus und wieder ein mit der letzten Helligkeit. Das Modul bestätigt nach 60 bis 180 ms. Der Befehl „aus“ wirkt sofort, sonst dimmt die Lampe etwa 1 s lang mit ihrer gespeicherten Dimmzeit. Der Hub meldet dabei nur den Zielwert, keine Zwischenwerte.
+- **Gruppen und Szenen** wurden am 26.12.2026 mit Lampe 15, Gruppe 5 und Szene 15 geprüft: speichern, schalten, abrufen und wieder löschen. Jede Einstellung war beim ersten Versuch gespeichert. Der wiederholte Befehl war 63 bis 75 ms nach dem ersten bestätigt, also innerhalb der erlaubten 100 ms. Szenenwerte speichert das Makro `0x01`, ohne die Lampe zu schalten. Das Speichern der Szene dauerte knapp 4 s, weil dabei alle Lampen geprüft werden und im Hintergrund noch die Szenen gelesen wurden.
 
 ## Am echten Modul noch zu klären
 
 Auch Abfragen sind geschriebene Befehle. OpenHAB darf dabei nicht gleichzeitig DALI-Befehle senden, sonst stören sich beide. Im Betrieb darf ebenfalls nur ein Programm DALI steuern.
 
-- Schalten von Gruppen sowie das Speichern und Abrufen von Gruppen und Szenen.
+- Gruppen und Szenen mit mehreren Lampen gleichzeitig.
 - Das Handbuch widerspricht sich bei der Lage der Parameter für `0x10` (Szene speichern) und `0x11` (Abfragetakt).
-- Beim Zuordnen von Gruppen per Makro `0x01` nennt es eine Adressform, die an sich Gruppen meint. Deshalb werden dafür die normalen Befehle doppelt gesendet.
-- Der zweite Befehl muss innerhalb von 100 ms folgen. Eine Bestätigung dauert schon 40 bis 60 ms, die Zeit ist also knapp.
+- Beim Zuordnen von Gruppen per Makro `0x01` nennt es eine Adressform, die an sich Gruppen meint. Deshalb werden dafür die normalen Befehle doppelt gesendet, was zuverlässig funktioniert hat.
