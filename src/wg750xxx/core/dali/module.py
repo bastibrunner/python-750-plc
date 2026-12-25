@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 import contextlib
 import logging
 
@@ -13,8 +13,10 @@ from wg750xxx.modules.ChannelConfig import ChannelConfig
 from .bus import DaliBus, ReadFunction, WriteFunction
 from .group import AllLamps, Editor, Group, Scene
 from .lamp import Lamp
+from .lamp_setup import FADE_TIMES, LampSetup
+from .memberships import Memberships
+from .module_setup import ModuleSetup
 from .protocol import GROUPS, LAMPS, MASK, SCENES, Command, Macro, command, macro
-from .setup import LampSetup
 
 log = logging.getLogger(__name__)
 
@@ -43,8 +45,11 @@ class DaliModule:
         self.bus = DaliBus(image, slot, output, read, write)
         self.lamps: dict[int, Lamp] = {}
         self.all = AllLamps(self.bus, self.lamps)
-        self._setup = LampSetup(self.bus)
-        editor = Editor(self.lamps, self._setup, asyncio.Lock())
+        self._memberships = Memberships(self.bus)
+        # Held by everything that changes settings
+        self._setup_lock = asyncio.Lock()
+        self.setup = ModuleSetup(self.bus, self._setup_lock, self._query_present, self._rescan)
+        editor = Editor(self.lamps, self._memberships, self._setup_lock)
         self.groups = [Group(number, self.bus, editor) for number in range(GROUPS)]
         self.scenes = [Scene(number, self.all, editor, self._read_present_level) for number in range(SCENES)]
         # Scenes still to be read, which takes several seconds
@@ -71,7 +76,7 @@ class DaliModule:
         self._started = True
         self.bus.start()
         try:
-            present = await self._query_lamps(_PRESENT, range(LAMPS))
+            present = await self._query_present()
             if missing := self._configs.keys() - present:
                 log.warning('Configured DALI lamps not found: %s', ', '.join(map(str, sorted(missing))))
             for number in sorted(present | self._configs.keys()):
@@ -136,7 +141,9 @@ class DaliModule:
         if 'update_interval' not in config.model_fields_set:
             update['update_interval'] = Lamp.default_update_interval
         update |= {key: value for key, value in Lamp.defaults.items() if getattr(config, key) is None}
-        return Lamp(self._image, self.slot, config.model_copy(update=update), self._write, bus=self.bus, check=self._schedule_check, changed=self._refresh_sets)
+        lamp = Lamp(self._image, self.slot, config.model_copy(update=update), self._write, bus=self.bus, check=self._schedule_check, changed=self._refresh_sets)
+        lamp.setup = LampSetup(lamp, self.bus, self._setup_lock, self._reread_lamp)
+        return lamp
 
     def _refresh_sets(self) -> None:
         """Have changes reported for everything a lamp may belong to."""
@@ -212,6 +219,38 @@ class DaliModule:
             for number in sorted(await self._query_lamps(_PRESENT, missing) & missing.keys()):
                 await self._read_lamp(missing[number])
 
+    async def _query_present(self) -> set[int]:
+        """Return the numbers of all lamps the module knows."""
+        return await self._query_lamps(_PRESENT, range(LAMPS))
+
+    async def _reread_lamp(self, lamp: Lamp) -> None:
+        """Forget everything about a lamp and read it again."""
+        lamp.forget()
+        await self._read_lamp(lamp)
+        self._wake.set()
+
+    async def _rescan(self, changed: Collection[int] = ()) -> list[int]:
+        """Look for lamps, read new and returned ones and those whose number may have changed.
+
+        Returns the lamps not known before. Lamps that are gone are kept, but not available.
+        """
+        present = await self._query_present()
+        new = sorted(present - self.lamps.keys())
+        for number in new:
+            self.lamps[number] = self._create_lamp(number)
+        for number, lamp in list(self.lamps.items()):
+            if number in present:
+                if number in changed or not lamp.available:
+                    await self._reread_lamp(lamp)
+            else:
+                lamp.update_status(available=False)
+                if number in changed:
+                    lamp.forget()
+        await self._read_failures()
+        if new and self.on_lamps_found is not None:
+            self.on_lamps_found([self.lamps[number] for number in new])
+        return new
+
     async def _read_failures(self) -> None:
         """Read which lamps and ballasts are defective."""
         lamps = await self._query_lamps(_LAMP_FAILURE, self.lamps)
@@ -235,7 +274,7 @@ class DaliModule:
         if not lamp.available:
             return
         with contextlib.suppress(DaliNoAnswerError):
-            await self._setup.read_groups(lamp)
+            await self._memberships.read_groups(lamp)
             self._scenes_known.clear()
             lamp.scene_levels.clear()
             self._unread.extend((lamp, scene) for scene in range(SCENES))
@@ -248,7 +287,7 @@ class DaliModule:
         # Lamps that do not answer are read again when they are back
         if lamp.available and scene not in lamp.scene_levels:
             with contextlib.suppress(DaliNoAnswerError):
-                await self._setup.read_scene(lamp, scene)
+                await self._memberships.read_scene(lamp, scene)
         self._unread.popleft()
 
     async def _read_present_level(self, lamp: Lamp) -> None:
@@ -275,8 +314,7 @@ class DaliModule:
             answer = await self.bus.query(command(lamp.address, Command.QUERY_FADE))
         except DaliNoAnswerError:
             return
-        code = answer.value >> 4
-        lamp.fade_time = 0.5 * 2 ** (code / 2) if code else 0.0
+        lamp.fade_time = FADE_TIMES[answer.value >> 4]
 
 
 def _by_number(configs: list[ChannelConfig]) -> dict[int, ChannelConfig]:

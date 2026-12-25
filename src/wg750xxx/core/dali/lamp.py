@@ -1,14 +1,28 @@
 """Lamps of the DALI master and their last known state."""
 
 from abc import ABC, abstractmethod
+import asyncio
 from collections.abc import Callable, Iterable
 import logging
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from wg750xxx.core.channel import Channel
 
-from .bus import DaliBus
-from .protocol import MAX_LEVEL, Address, Command, Request, command, level
+from .bus import DaliBus, Priority
+from .protocol import (
+    MAX_LEVEL,
+    SCENES,
+    Address,
+    Command,
+    Macro,
+    Request,
+    command,
+    level,
+    macro,
+)
+
+if TYPE_CHECKING:
+    from .lamp_setup import LampSetup
 
 log = logging.getLogger(__name__)
 
@@ -17,6 +31,8 @@ CheckFunction = Callable[['Lamp', float], None]
 
 # Seconds a lamp follows UP and DOWN, with some reserve
 _STEP_TIME = 0.3
+# Seconds for blinking once
+_BLINK_TIME = 1.0
 
 
 class Dimmable(ABC):
@@ -77,6 +93,36 @@ class Dimmable(ABC):
         lamps = [lamp for lamp in self.lamps if lamp.scene_levels.get(number, 0) is not None]
         await self._switch(request, lambda lamp: lamp.scene_levels.get(number), lamps=lamps)
 
+    async def blink(self, times: int = 5) -> None:
+        """Blink once per second to find a lamp, then return to the brightness before.
+
+        The module may not execute other commands meanwhile, so no light can be switched.
+        """
+        if not 1 <= times <= 255:
+            raise ValueError('Lamps can blink 1 to 255 times')
+        loop = asyncio.get_running_loop()
+        changes = [(lamp, lamp.level, lamp.begin_change()) for lamp in self.lamps]
+        start = loop.time()
+        restore = []
+        try:
+            await self._bus.send(macro(Macro.BLINK, self.address, parameter_1=times, timeout=2 * times + 5.0), Priority.SETUP)
+        finally:
+            for lamp, before, change in changes:
+                untouched = lamp.change == change
+                lamp.end_change(change, None, fades=False)
+                if untouched and before is not None:
+                    restore.append((lamp, before, lamp.change))
+        # The manual does not say whether the module confirms at the beginning or the end
+        await asyncio.sleep(start + times * _BLINK_TIME - loop.time())
+        for lamp, before, change in restore:
+            if lamp.change != change:
+                # Switched by somebody in the meantime
+                continue
+            if before:
+                await lamp.set_level(before)
+            else:
+                await lamp.turn_off()
+
     async def _switch(self, request: Request, expected: Callable[['Lamp'], int | None] | None = None, *, fades: bool = True, lamps: Iterable['Lamp'] | None = None) -> None:
         """Send a request, assume the expected brightness and have it checked."""
         changes = [(lamp, lamp.begin_change()) for lamp in (self.lamps if lamps is None else lamps)]
@@ -96,6 +142,7 @@ class Lamp(Channel, Dimmable):
     """
 
     channel_type = 'Dali'
+    setup: 'LampSetup'
     defaults: ClassVar[dict[str, str]] = {'platform': 'light', 'device_class': 'brightness', 'icon': 'mdi:brightness', 'value_template': '{{ value | int }}'}
 
     def __init__(self, *args: Any, bus: DaliBus, check: CheckFunction, changed: Callable[[], None], **kwargs: Any) -> None:
@@ -199,6 +246,14 @@ class Lamp(Channel, Dimmable):
             self._last_on = value
         self.refresh()
         self._changed()
+
+    def forget(self) -> None:
+        """Drop everything known, because the number may belong to another lamp now."""
+        self._change += 1
+        self._level = self._last_on = None
+        self.scene_levels = {} if self._available else dict.fromkeys(range(SCENES))
+        self.refresh()
+        self.update_groups(frozenset())
 
     def update_groups(self, groups: frozenset[int]) -> None:
         """Store the groups the lamp belongs to."""

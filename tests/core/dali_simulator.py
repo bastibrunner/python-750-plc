@@ -18,6 +18,12 @@ class Lamp:
     max_level: int = 254
     min_level: int = 1
     fade_time: int = 0
+    fade_rate: int = 7
+    power_on_level: int = 254
+    system_failure_level: int = 254
+    physical_min_level: int = 1
+    long_address: int = 0x123456
+    is_reset: bool = False
     groups: set[int] = field(default_factory=set)
     scenes: list[int] = field(default_factory=lambda: [MASK] * 16)
     failure: bool = False
@@ -27,6 +33,16 @@ class Lamp:
         """Set the brightness within the limits."""
         if level != MASK:
             self.level = level and min(max(level, self.min_level), self.max_level)
+
+    def reset(self) -> None:
+        """Go back to the initial settings."""
+        self.level = self.max_level = 254
+        self.min_level = self.physical_min_level
+        self.power_on_level = self.system_failure_level = 254
+        self.fade_time, self.fade_rate = 0, 7
+        self.groups = set()
+        self.scenes = [MASK] * 16
+        self.is_reset = True
 
 
 class DaliModule:
@@ -38,6 +54,9 @@ class DaliModule:
         self.inputs = inputs
         self.holding = holding
         self.lamps: dict[int, Lamp] = {}
+        self.without_address: list[Lamp] = []
+        self.twins: dict[int, Lamp] = {}  # second lamps with the same address
+        self.blink_time = 0.0
         self.delay = 0.002
         self.answer_delay = 0.002  # from the confirmation to the answer of a lamp
         self.stuck = False
@@ -74,7 +93,9 @@ class DaliModule:
         self._send_next()
         if (self.control ^ self.status) & TRANSMIT and not self._busy:
             self._busy = True
-            asyncio.get_running_loop().call_later(self.delay, self._finish)
+            blinking = self.plc.holding[self.holding + 2] >> 8 == 0x05
+            delay = self.blink_time if blinking else self.delay
+            asyncio.get_running_loop().call_later(delay, self._finish)
 
     def report(self, *data: int) -> None:
         """Send a message on its own."""
@@ -157,12 +178,22 @@ class DaliModule:
         for lamp in lamps:
             if lamp.ignored_settings:
                 lamp.ignored_settings -= 1
+            elif code == 32:
+                lamp.reset()
             elif code == 42:
                 lamp.max_level = self._dtr
+                lamp.set_level(lamp.level)
             elif code == 43:
                 lamp.min_level = self._dtr
+                lamp.set_level(lamp.level)
+            elif code == 44:
+                lamp.system_failure_level = self._dtr
+            elif code == 45:
+                lamp.power_on_level = self._dtr
             elif code == 46:
                 lamp.fade_time = self._dtr
+            elif code == 47:
+                lamp.fade_rate = self._dtr
             elif 64 <= code < 80:
                 lamp.scenes[number] = self._dtr
             elif 80 <= code < 96:
@@ -179,16 +210,24 @@ class DaliModule:
             return lamp.scenes[code - 176]
         groups = sum(1 << group for group in lamp.groups)
         return {
-            144: lamp.failure << 1 | bool(lamp.level) << 2,
+            144: lamp.failure << 1 | bool(lamp.level) << 2 | lamp.is_reset << 5,
             145: 0xFF,
             146: 0xFF if lamp.failure else None,
             147: 0xFF if lamp.level else None,
+            151: 1,
+            153: 6,
+            154: lamp.physical_min_level,
             160: lamp.level,
             161: lamp.max_level,
             162: lamp.min_level,
-            165: lamp.fade_time << 4,
+            163: lamp.power_on_level,
+            164: lamp.system_failure_level,
+            165: lamp.fade_time << 4 | lamp.fade_rate,
             192: groups & 0xFF,
             193: groups >> 8,
+            194: lamp.long_address >> 16,
+            195: lamp.long_address >> 8 & 0xFF,
+            196: lamp.long_address & 0xFF,
         }.get(code)
 
     def _macro(self, address: int, d2: int, d3: int, code: int) -> None:
@@ -196,6 +235,21 @@ class DaliModule:
         if code == 0x01:
             self._dtr = d3
             self._configure(self._addressed(address), d2)
+        elif code == 0x02:
+            self._assign(d3, keep_brightness=bool(d2 & 1))
+        elif code == 0x03:
+            for lamp in self._addressed(address):
+                number = next(n for n, other in self.lamps.items() if other is lamp)
+                self.without_address.append(self.lamps.pop(number))
+        elif code == 0x04:
+            self.lamps[d2 >> 1] = self.lamps.pop(address >> 1)
+        elif code == 0x05:
+            for lamp in self._addressed(address):
+                lamp.level = 254
+                if not self.blink_time:
+                    # Confirmed at the beginning, so the lamp is still blinking
+                    loop = asyncio.get_running_loop()
+                    loop.call_later(0.012, setattr, lamp, "level", 254)
         elif 0x06 <= code <= 0x0D:
             first = 32 * (code % 2)
             tests = {
@@ -212,6 +266,22 @@ class DaliModule:
             self._answer_macro(*bits.to_bytes(4, "little"))
         elif code == 0x17:
             self._answer_macro(0xFF, 0xFF, 7, 4)
+
+    def _assign(self, lamps: int, *, keep_brightness: bool) -> None:
+        """Give addresses to all lamps, those without one or those with this address."""
+        if lamps == 0:
+            # The order depends on random numbers
+            self.without_address += reversed(self.lamps.values())
+            self.lamps = {}
+        elif lamps != 0xFF:
+            number = lamps >> 1
+            self.without_address += [self.lamps.pop(number), self.twins.pop(number)]
+        for lamp in self.without_address:
+            free = next(number for number in range(64) if number not in self.lamps)
+            self.lamps[free] = lamp
+            if not keep_brightness:
+                lamp.level = 254
+        self.without_address = []
 
     def _answer_macro(self, d0: int, d2: int, d3: int, d4: int) -> None:
         """Answer together with the confirmation and without a message of its own.

@@ -3,7 +3,9 @@
 from .bus import DaliBus, Priority
 from .group import AllLamps, Group, LampSet, Scene
 from .lamp import Dimmable, Lamp
+from .lamp_setup import LampInfo, LampSettings, LampSetup, LampStatus
 from .module import DaliModule
+from .module_setup import ModuleSetup, ModuleVersion
 from .protocol import (
     BROADCAST,
     Address,
@@ -27,8 +29,14 @@ __all__ = [
     "Dimmable",
     "Group",
     "Lamp",
+    "LampInfo",
     "LampSet",
+    "LampSettings",
+    "LampSetup",
+    "LampStatus",
     "Macro",
+    "ModuleSetup",
+    "ModuleVersion",
     "Priority",
     "Request",
     "Scene",

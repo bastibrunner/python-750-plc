@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 23.12.2026. Status: Teil 1 bis 3 (Protokoll, Lampen, Gruppen und Szenen) sind umgesetzt und nur in der Simulation getestet. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 26.12.2026. Status: Teil 1 bis 4 (Protokoll, Lampen, Gruppen und Szenen, Einrichtung und Diagnose) sind umgesetzt. Teil 1 bis 3 sind an der echten Anlage geprüft, Teil 4 nur in der Simulation. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
 
 ## Ziel
 
@@ -62,8 +62,13 @@ await evening.store({14: 80, 15: 0})  # Lampe: Helligkeit
 await evening.recall()                # alle Lampen gleichzeitig
 await kitchen.recall_scene(0)         # nur in dieser Gruppe
 
-await lamp.status.query()             # Lampenausfall, Vorschaltgerät …
+await lamp.setup.query_status()       # Lampenausfall, Vorschaltgerät …
+await lamp.setup.query_settings()     # Grenzwerte, Dimmzeit …
 await lamp.setup.set_fade_time(2.0)
+await lamp.blink()                    # Lampe suchen, auch für Gruppen
+
+await dali.setup.assign_new_lamps()   # neue Lampen anlernen
+await dali.setup.change_number(3, 20)
 ```
 
 Nummern sind in Python wie auf dem Bus: Lampen 0–63, Gruppen und Szenen 0–15. Namen vergibt erst Home Assistant.
@@ -105,6 +110,16 @@ Home Assistant braucht zu jeder Lampe den aktuellen Zustand, auch nach Gruppen- 
 - Nach dem Schreiben wird nachgelesen und bis zu dreimal wiederholt. Damit fällt auch auf, wenn eine Lampe eine Einstellung verpasst hat.
 - Macht eine Lampe nicht mit, werden die übrigen trotzdem geändert. Der Fehler nennt die betroffenen Lampen.
 - Die Helligkeit einer Gruppe ist der Mittelwert der eingeschalteten Lampen.
+
+### Einrichtung und Diagnose
+
+- **Lampe (`lamp.setup`):** Mindest- und Höchsthelligkeit, Helligkeit nach einem Stromausfall und bei gestörtem DALI-Bus, Dimmzeit und Dimmgeschwindigkeit, genauer Status, Gerätetyp und Langadresse, Zurücksetzen. Geschrieben und nachgelesen wird wie bei Gruppen und Szenen.
+- **Modul (`dali.setup`):** neue Lampen anlernen, bereits nummerierte Lampen suchen, Nummer ändern oder löschen, Lampen mit gleicher Nummer trennen, alle neu nummerieren, Version.
+- **Bestätigung:** Was Nummern oder Einstellungen verlieren kann, verlangt `confirm=True`.
+- **Nach einer Neunummerierung** werden die betroffenen Lampen neu gelesen, denn eine Nummer kann danach zu einer anderen Lampe gehören. Verschwundene Lampen bleiben als „nicht erreichbar“ erhalten.
+- **Licht wartet:** Während das Modul Nummern vergibt oder Lampen blinken lässt, nimmt es wahrscheinlich keine Schaltbefehle an.
+
+Nicht als eigene Funktion gibt es: Szene aus der aktuellen Helligkeit per Makro `0x10` (dafür `scene.store_current()`), Abfragetakte (`0x11`, `0x15`), Sensoren (`0x13`, `0x14`, `0x16`), DALI/DSI-Umschaltung (`0x0E`), das Modul-Reset (`0x0F`, unklar, für welche Lampen es gilt) und gerätespezifische Befehle (`0x12`). Sie lassen sich mit `dali.bus.send(macro(...))` direkt senden.
 
 ## Vollständiger Funktionsumfang
 
@@ -174,5 +189,7 @@ Am 25.12.2026 wurde zunächst nur abgefragt. 16 Lampen (Adressen 0 bis 15) haben
 Auch Abfragen sind geschriebene Befehle. OpenHAB darf dabei nicht gleichzeitig DALI-Befehle senden, sonst stören sich beide. Im Betrieb darf ebenfalls nur ein Programm DALI steuern.
 
 - Gruppen und Szenen mit mehreren Lampen gleichzeitig.
+- Alles aus Teil 4. Offen ist vor allem, ob das Modul das Blinken am Anfang oder am Ende bestätigt, wie lange die Nummernvergabe dauert und ob dabei Licht geschaltet werden kann.
+- Für „Ersetze Kurzadresse“ (`0x04`) nennt das Handbuch wieder eine Adressform, die an sich Gruppen meint. Verwendet wird die Form für einzelne Lampen, das Ergebnis wird geprüft.
 - Das Handbuch widerspricht sich bei der Lage der Parameter für `0x10` (Szene speichern) und `0x11` (Abfragetakt).
 - Beim Zuordnen von Gruppen per Makro `0x01` nennt es eine Adressform, die an sich Gruppen meint. Deshalb werden dafür die normalen Befehle doppelt gesendet, was zuverlässig funktioniert hat.

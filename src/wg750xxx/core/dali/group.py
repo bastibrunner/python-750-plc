@@ -10,8 +10,8 @@ from wg750xxx.core.exceptions import DaliError
 
 from .bus import DaliBus
 from .lamp import Dimmable, Lamp
+from .memberships import Memberships
 from .protocol import BROADCAST, MAX_LEVEL, Address
-from .setup import LampSetup
 
 log = logging.getLogger(__name__)
 
@@ -102,10 +102,10 @@ class AllLamps(LampSet):
 class Editor:
     """Common parts of the changes that concern several lamps."""
 
-    def __init__(self, lamps: dict[int, Lamp], setup: LampSetup, lock: asyncio.Lock) -> None:
+    def __init__(self, lamps: dict[int, Lamp], memberships: Memberships, lock: asyncio.Lock) -> None:
         """Create the editor; the lock is shared, so that changes do not mix."""
         self.lamps = lamps
-        self.setup = setup
+        self.memberships = memberships
         self.lock = lock
 
     def check_numbers(self, numbers: Iterable[int]) -> None:
@@ -153,7 +153,7 @@ class Group(LampSet):
         self._editor.check_numbers(members)
 
         async def change(lamp: Lamp) -> None:
-            await self._editor.setup.set_group(lamp, self.number, member=lamp.number in members)
+            await self._editor.memberships.set_group(lamp, self.number, member=lamp.number in members)
 
         async with self._editor.lock:
             lamps = [lamp for lamp in self._editor.lamps.values() if lamp.available or lamp.number in members or self.number in lamp.groups]
@@ -171,7 +171,7 @@ class Group(LampSet):
         """Add or remove a lamp."""
         self._editor.check_numbers([number])
         async with self._editor.lock:
-            await self._editor.setup.set_group(self._editor.lamps[number], self.number, member=member)
+            await self._editor.memberships.set_group(self._editor.lamps[number], self.number, member=member)
 
     def __repr__(self) -> str:
         """Return the number."""
@@ -229,7 +229,7 @@ class Scene:
         """Write the scene."""
 
         async def change(lamp: Lamp) -> None:
-            await self._editor.setup.set_scene(lamp, self.number, levels.get(lamp.number))
+            await self._editor.memberships.set_scene(lamp, self.number, levels.get(lamp.number))
 
         async with self._editor.lock:
             lamps = [lamp for lamp in self._editor.lamps.values() if lamp.available or lamp.number in levels or lamp.number in self.levels]
