@@ -77,7 +77,7 @@ class LampSet(Dimmable):
         for callback in list(self._callbacks.values()):
             try:
                 callback(self, new, old)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 log.exception('Callback of %r failed', self)
 
 
@@ -119,7 +119,7 @@ class Editor:
         for lamp in lamps:
             try:
                 await change(lamp)
-            except DaliError as e:  # noqa: PERF203
+            except DaliError as e:
                 errors.append(str(e))
         if errors:
             raise DaliError('; '.join(errors))

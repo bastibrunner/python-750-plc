@@ -8,7 +8,6 @@ from typing import Any
 
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
-from pymodbus.pdu import ModbusPDU
 
 from .exceptions import ModbusConnectionError, ModbusResponseError
 from .image import Area
@@ -121,8 +120,11 @@ class ModbusClient:
             raise ModbusResponseError(f'Expected {count} values from address {address}, got {len(values)}')
         return values
 
-    async def _request(self, method: str, *args: Any, **kwargs: Any) -> ModbusPDU:
-        """Call a method of the pymodbus client, opening the connection if necessary."""
+    async def _request(self, method: str, *args: Any, **kwargs: Any) -> Any:
+        """Call a method of the pymodbus client, opening the connection if necessary.
+
+        The type of the answer has different names in the versions of pymodbus.
+        """
         async with self._lock:
             if not self.connected:
                 if time.monotonic() < self._next_attempt:
@@ -130,7 +132,7 @@ class ModbusClient:
                 await self._open()
             assert self._client is not None
             try:
-                response: ModbusPDU = await getattr(self._client, method)(*args, **kwargs)
+                response = await getattr(self._client, method)(*args, **kwargs)
             except ModbusException as e:
                 self._drop()
                 # Newer versions of pymodbus hide a cancellation, which would keep the task alive

@@ -329,7 +329,7 @@ class DaliBus:
         for callback in list(self._callbacks.values()):
             try:
                 callback(message)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 log.exception('Error in a DALI callback')
 
 

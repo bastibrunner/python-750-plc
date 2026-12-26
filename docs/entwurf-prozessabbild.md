@@ -1,6 +1,6 @@
 # Entwurf: neue Datenstruktur mit Prozessabbild
 
-Stand: 23.12.2026. Status: Schritte 1 bis 4 sind umgesetzt (`wg750xxx.core`). Erkennung, digitale und analoge Eingänge sind an echter Hardware nur lesend getestet.
+Stand: 26.12.2026. Status: Alle Schritte sind umgesetzt (`wg750xxx.core`), der alte Code ist entfernt. „Heute“ und „bisher“ meinen im Folgenden den Stand davor. An echter Hardware sind digitale und analoge Eingänge sowie Zähler lesend getestet, DALI auch schreibend.
 
 ## Warum umbauen?
 
@@ -127,9 +127,9 @@ Der neue Code entsteht neben dem alten. Nach jedem Schritt sind alle Tests grün
 3. **Analoge Kanäle**, einschließlich Vorzeichen.
 4. **Zähler** als erstes und einfachstes Dialog-Modul.
 5. **DALI:** erst Helligkeit und Abfragen, dann Szenen, Gruppen und Einrichtung. Details im [DALI-Konzept](konzept-dali.md).
-6. **Aufräumen:** `ControllerInfo` (Firmware, Seriennummer) übernehmen, alten Code entfernen, README, Paketdaten und CI.
+6. **Aufräumen:** `ControllerInfo` (Firmware, MAC-Adresse) übernehmen, alten Code entfernen, README, Paketdaten und CI. Eine Seriennummer stellt der Koppler nicht bereit.
 
-Tests an echter Hardware bekommen eine eigene Markierung und laufen nur auf ausdrücklichen Aufruf.
+Tests an echter Hardware haben eine eigene Markierung und laufen nur auf ausdrücklichen Aufruf: `WAGO750_HOST=… pytest -m hardware`.
 
 ## Ideen für später
 

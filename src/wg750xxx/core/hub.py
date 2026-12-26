@@ -15,6 +15,7 @@ from wg750xxx.modules.ModuleConfig import ModuleConfig
 from .button import ButtonInput
 from .channel import Channel, DigitalInput
 from .client import MAX_BITS, MAX_WORDS, ModbusClient
+from .controller import ControllerInfo, read_controller_info
 from .counter import Counter
 from .dali import DaliModule
 from .exceptions import DiscoveryError, ModbusError
@@ -69,6 +70,8 @@ class Hub:
         self.modules: list[Module] = []
         # In bus order; their lamps are only found and controlled after their start()
         self.dali: list[DaliModule] = []
+        # Read by start()
+        self.info = ControllerInfo()
         self._config = config
         self._client = ModbusClient(config.host, config.port)
         self._image = ProcessImage({})
@@ -130,6 +133,7 @@ class Hub:
                 await self._client.connect()
                 self._layout = await self._read_layout()
                 self._verified_connection = self._client.connections
+                self.info = await read_controller_info(self._client)
                 types = self._module_types(self._layout)
                 self._image = ProcessImage(dict(zip(Area, self._layout.sizes, strict=True)))
                 self._listeners = {}
@@ -207,7 +211,7 @@ class Hub:
         for callback in list(self._available_callbacks.values()):
             try:
                 callback(self._available)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 log.exception('Callback for the connection to %s failed', self._config.host)
 
     async def _read_area(self, area: Area) -> None:

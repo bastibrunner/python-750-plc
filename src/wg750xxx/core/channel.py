@@ -100,7 +100,7 @@ class Channel:
         for callback in list(self._callbacks.values()):
             try:
                 callback(self, new, old)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 log.exception('Callback of channel %s failed', self.name)
 
     def __repr__(self) -> str:

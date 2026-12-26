@@ -274,7 +274,7 @@ class Lamp(Channel, Dimmable):
         for callback in list(self._status_callbacks.values()):
             try:
                 callback(self)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 log.exception('Status callback of lamp %s failed', self.name)
 
     def __repr__(self) -> str:

@@ -33,6 +33,12 @@ MODULE_SIZES = {
 }
 
 
+def text(value: str) -> list[int]:
+    """Encode a text like the coupler, with the first character in the low byte."""
+    data = value.encode().ljust(len(value) + len(value) % 2, b"\0")
+    return [int.from_bytes(data[i : i + 2], "little") for i in range(0, len(data), 2)]
+
+
 class ModbusFault(Exception):
     """Answer a request with a Modbus exception code."""
 
@@ -85,6 +91,15 @@ class WagoSimulator:
             0x1023: [inputs * 16],
             0x1024: [coils],
             0x1025: [discrete],
+            0x1031: [0x0030, 0xDE12, 0x3456],
+            0x2010: [10],
+            0x2011: [750],
+            0x2012: [352],
+            0x2013: [1],
+            0x2014: [8],
+            0x2020: text("WAGO 750-352 FC ETHERNET"),
+            0x2021: text("09:27:10"),
+            0x2022: text("Nov 22 2016"),
         }
         return simulator
 

@@ -125,7 +125,8 @@ async def test_reconnect_after_disconnect(
     client: ModbusClient, plc: WagoSimulator
 ) -> None:
     """The next request opens a new connection."""
-    await client.connect()
+    # Only with an answer it is certain that the coupler has accepted the connection
+    await client.read(Area.INPUT, 0, 1)
     plc.disconnect_all()
     await asyncio.sleep(0.05)
     assert not client.connected
@@ -138,7 +139,8 @@ async def test_failed_write_is_not_repeated(
 ) -> None:
     """After an outage only new values are written."""
     before = plc.holding[0]
-    await client.connect()
+    await client.read(Area.INPUT, 0, 1)
+    plc.requests.clear()
     await plc.stop()
     with pytest.raises(ModbusConnectionError):
         await client.write(Area.HOLDING, 0, [before ^ 1])

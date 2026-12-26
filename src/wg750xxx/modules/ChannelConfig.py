@@ -19,9 +19,9 @@ class ChannelConfig(BaseModel):
         index (Optional[int]): The index of the channel.
         module_id (Optional[str]): The ID of the parent module.
         update_interval (Optional[int]): The update interval in milliseconds.
-        signed (bool): Show counter readings with a sign, for counters running backwards from 0 (only `wg750xxx.core`).
-        inverted (bool): Swap on and off of a digital input, for contacts that open when pressed (only `wg750xxx.core`).
-        double_tap (bool): Wait for a second press of a button; without it, a short press is reported at once (only `wg750xxx.core`).
+        signed (bool): Show counter readings with a sign, for counters running backwards from 0.
+        inverted (bool): Swap on and off of a digital input, for contacts that open when pressed.
+        double_tap (bool): Wait for a second press of a button; without it, a short press is reported at once.
 
     """
 

@@ -1,9 +1,8 @@
 """Show the modules of a controller and all changes. Only reads, never writes.
 
-Usage: PYTHONPATH=src python example/monitor.py HOST [--port 502] [--seconds 60]
+Usage: python example/monitor.py HOST [--port 502] [--seconds 60]
 """
 
-# ruff: noqa: T201
 import argparse
 import asyncio
 from datetime import datetime

@@ -1,6 +1,6 @@
 # Konzept: DALI und Home Assistant
 
-Stand: 26.12.2026. Status: Teil 1 bis 4 (Protokoll, Lampen, Gruppen und Szenen, Einrichtung und Diagnose) sind umgesetzt. Teil 1 bis 3 sind an der echten Anlage geprüft, von Teil 4 Auslesen, Blinken und Dimmzeit, der Rest nur in der Simulation. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der bisherige Code in `src/wg750xxx/modules/dali` und die OpenHAB-Regeln.
+Stand: 26.12.2026. Status: Teil 1 bis 4 (Protokoll, Lampen, Gruppen und Szenen, Einrichtung und Diagnose) sind umgesetzt. Teil 1 bis 3 sind an der echten Anlage geprüft, von Teil 4 Auslesen, Blinken und Dimmzeit, der Rest nur in der Simulation. Grundlagen sind das Handbuch zum 750-641 (Version 1.2.0), der frühere Code in `src/wg750xxx/modules/dali` (bis Version 0.2.6) und die OpenHAB-Regeln.
 
 ## Ziel
 

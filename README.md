@@ -1,60 +1,132 @@
-# Python Module for WAGO 750-xxx series PLCs
+# Python module for WAGO 750 couplers
 
-This third party Python module provides an abstraction layer for interacting with WAGO 750 series PLCs through Modbus TCP communication. It offers an object-oriented interface to control and monitor various WAGO PLC modules and their channels.
+Reads and controls the modules of a WAGO 750 coupler or controller over Modbus TCP. It finds the modules on its own, keeps track of all values and reports changes. Everything is async.
+
+Version 0.3.0 replaces the interface of 0.2 completely: `PLCHub` is now `Hub`, and all methods that use the network have to be awaited.
 
 ## Installation
 
 ```bash
-pip install wg750xxx
+pip install python-750-plc
 ```
 
-## Overview
+Python 3.13 or newer is needed.
 
-The WAGO 750 series PLC is a modular system with a central Hub. There are Hubs available using the Modbus TCP protocol, which this module supports. Each module can have multiple channels and supports different functionalities like digital/analog I/O, temperature sensors, counters, motor controllers, DALI lighting control, and many more.
-
-This module provides a high-level abstraction that represents the PLC Hub and its connected modules as Python objects, making it easy to interact with the physical hardware through simple Python code.
-
-## Usage Example
+## Usage
 
 ```python
-from wg750xxx import PlcHub
+import asyncio
 
-# Create a hub instance (automatically connects to Modbus)
-hub = PlcHub(ip_address="0.2.6.100")
+from wg750xxx import Hub, HubConfig
 
-# Access a digital output module by index
-light_control = hub.modules[4].channels[1]
-light_control.value = 100  # Set light to 100%
 
-# Access a dimmer module by type
-from wg750xxx.modules import AO4
-dimmer = hub.modules.get(AO4)[0].channels[1]
-dimmer.value = 50  # Set dimmer to 50%
+def show(channel, new, old):
+    print(channel.id, old, "->", new)
 
-# Complex module example (DALI)
-dali_module = hub.modules["DALI"][0]
-dali_module.add_to_group(channel=1, group=1)  # Add light to group 1
-dali_module.create_scene(group=1, scene=1)    # Create scene 1
-dali_module.set_group_level(group=1, level=80)  # Set group brightness
+
+async def main():
+    async with Hub(HubConfig(host="192.168.1.100", update_interval=100)) as hub:
+        print(hub.info.description, hub.info.firmware_version)
+        for module in hub.modules:
+            print(module.index, module.name, [channel.value for channel in module.channels])
+        for channel in hub.channels:
+            channel.subscribe(show)
+        await asyncio.sleep(60)
+
+
+asyncio.run(main())
 ```
 
-## Features
+- `channel.value` is the last known value and needs no network.
+- `await channel.write(value)` writes an output and returns when the coupler has confirmed it.
+- `channel.subscribe(callback)` reports changes and returns a function that ends this.
+- `hub.available` and `hub.subscribe_available()` tell whether the coupler can be reached. The hub reconnects on its own, but never repeats old commands.
 
-- **Automatic Module Detection**: The Hub automatically identifies connected modules
-- **Flexible Configuration**: Support for both minimal and detailed module configurations
-- **Smart Module Matching**: Intelligent configuration validation and module matching
-- **Value Transformations**: Built-in support for value scaling and mapping
-- **Event Handling**: Support for complex input patterns (e.g., button gestures)
-- **Direct I/O Mapping**: Configure direct relationships between inputs and outputs
-- **Runtime Configuration**: Ability to modify and persist configurations during runtime
+The hub writes nothing on its own. `example/monitor.py` shows all modules and changes without writing:
 
-## Async Support
+```bash
+python example/monitor.py 192.168.1.100
+```
 
-Async usage is supported via `AsyncPLCHub`, `AsyncModbusConnection`, and async DALI modules. See `src/wg750xxx/README.md` and `tests/test_async_dali.py` for details and examples.
+## Supported modules
 
-## Documentation
+| Module                    | Channels                                           |
+| ------------------------- | -------------------------------------------------- |
+| Digital inputs            | `DigitalInput`, or `ButtonInput` for buttons       |
+| Digital outputs           | `DigitalOutput`                                    |
+| Analog inputs and outputs | `AnalogInput`, `AnalogOutput` with raw values      |
+| Counter 750-404           | `Counter`, also `reset()`, `lock()` and `unlock()` |
+| DALI master 750-641       | `hub.dali`, see below                              |
 
-For more detailed documentation, please refer to the [project repository](https://github.com/yourusername/python-wg750xxx).
+Unknown modules without process data are ignored. If an unknown module has process data, `start()` raises a `DiscoveryError`, as the addresses of all following modules would be wrong.
+
+## Configuration
+
+All modules are found without configuration. To set names or options, pass the modules in the order they are plugged in, beginning with the coupler:
+
+```python
+from wg750xxx import ChannelConfig, HubConfig, ModuleConfig
+
+config = HubConfig(
+    host="192.168.1.100",
+    update_interval=100,
+    modules=[
+        ModuleConfig(name="Coupler", type="352"),
+        ModuleConfig(
+            name="Buttons",
+            type="DI",
+            channels=[
+                ChannelConfig(
+                    name="Kitchen", type="Digital In", device_class="event_button"
+                ),
+                ChannelConfig(name="Door", type="Digital In", inverted=True),
+            ],
+        ),
+    ],
+)
+```
+
+`hub.config` returns the configuration completed with everything that was found. With `device_class="event_button"` a digital input becomes a `ButtonInput`. Buttons report `ButtonEvent` values such as `PRESSED`, `DOUBLE_TAP` and `HOLD_START`.
+
+## DALI
+
+Only one program at a time may use the DALI master. Nothing is sent to it before `start()`:
+
+```python
+dali = hub.dali[0]
+await dali.start()
+
+lamp = dali.lamps[14]
+await lamp.set_level(180)  # 0 to 254
+await lamp.setup.set_fade_time(2.0)
+
+kitchen = dali.groups[2]
+await kitchen.set_members([11, 12, 13])
+await kitchen.turn_on()
+
+evening = dali.scenes[0]
+await evening.store({14: 80, 15: 0})
+await evening.recall()
+
+await dali.setup.assign_new_lamps()
+```
+
+Groups and scenes are stored in the lamps, which all react at the same time. Functions that delete settings or numbers of lamps need `confirm=True`.
+
+## Development
+
+```bash
+pip install -e ".[test]"
+pytest
+```
+
+The tests use a simulated coupler. A test with a real one only reads and has to be started explicitly:
+
+```bash
+WAGO750_HOST=192.168.1.100 pytest -m hardware
+```
+
+Design notes are in [docs](docs) (in German).
 
 ## License
 

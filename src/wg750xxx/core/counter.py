@@ -138,7 +138,7 @@ class Counter(Channel):
         while True:
             try:
                 await self._change_control(clear=_SET)
-            except ModbusError as e:  # noqa: PERF203
+            except ModbusError as e:
                 log.warning('Set bit of counter %s not cleared yet: %s', self.name, e)
                 await asyncio.sleep(self.RELEASE_INTERVAL)
             else:

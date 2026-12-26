@@ -1,3 +1,0 @@
-numpy~=2.2.5
-pydantic~=2.11.3
-pymodbus~=3.8.3
