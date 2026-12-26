@@ -49,6 +49,16 @@ async def test_discovery(hub: Hub) -> None:
     assert last_output.id == "5_557_3_int16_out"
 
 
+async def test_only_analog_inputs() -> None:
+    """A coupler 750-362 with a single 750-471: the other areas are empty."""
+    async with WagoSimulator.with_modules(471) as plc:
+        plc.special[0x2030][0] = 362
+        plc.inputs[:] = [0, 1, 0x7FFF, 0xFFFF]
+        async with Hub(HubConfig(host="127.0.0.1", port=plc.port)) as hub:
+            assert [module.type.name for module in hub.modules] == ["362", "471"]
+            assert [channel.value for channel in hub.channels] == [0, 1, 32767, -1]
+
+
 @pytest.mark.parametrize(
     ("word", "value"),
     [(0xF830, -2000), (0xFFFF, -1), (0, 0), (0x03E8, 1000), (0x2134, 8500)],
