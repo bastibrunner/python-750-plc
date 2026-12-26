@@ -1,0 +1,1 @@
+- 2024-06-10: Fixed tests in tests/test_connection.py. Updated mocks for async client methods, corrected register access, and implemented buffer staleness logic in ModbusConnection.read(). All tests pass.

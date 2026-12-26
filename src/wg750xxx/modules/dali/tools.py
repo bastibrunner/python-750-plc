@@ -1,1 +1,0 @@
-"""DALI class helper functions."""

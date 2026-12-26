@@ -1,14 +1,13 @@
-"""Wago 750 PLC."""
+"""WAGO 750 couplers and controllers over Modbus TCP."""
 
-from .modules import WagoChannel, WagoModule
-from .settings import ChannelConfig, HubConfig, ModuleConfig
-from .wg750xxx import PLCHub
+from .core import Hub
+from .HubConfig import HubConfig
+from .modules.ChannelConfig import ChannelConfig
+from .modules.ModuleConfig import ModuleConfig
 
 __all__ = [
     "ChannelConfig",
+    "Hub",
     "HubConfig",
     "ModuleConfig",
-    "PLCHub",
-    "WagoChannel",
-    "WagoModule",
 ]
