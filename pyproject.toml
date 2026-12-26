@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "python-750-plc"
-version = "0.3.0"
+version = "0.3.1"
 description = "Async access to WAGO 750 couplers and their modules over Modbus TCP"
 authors = [
     { name="Bastian Brunner", email="bb@intern-net.de" }
@@ -50,7 +50,7 @@ namespaces = false
 wg750xxx = ["py.typed"]
 
 [tool.bumpver]
-current_version = "0.3.0"
+current_version = "0.3.1"
 version_pattern = "MAJOR.MINOR.PATCH"
 commit_message = "bump version {old_version} -> {new_version}"
 tag_message = "v{new_version}"
